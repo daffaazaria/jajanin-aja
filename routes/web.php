@@ -19,6 +19,8 @@ Route::post('/payments/midtrans/notification', PaymentWebhookController::class)
 Route::middleware('guest')->group(function (): void {
     Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');
     Route::post('/register', [RegisteredUserController::class, 'store']);
+    Route::get('/register/restaurant', [RegisteredUserController::class, 'createSeller'])->name('register.restaurant');
+    Route::post('/register/restaurant', [RegisteredUserController::class, 'storeSeller']);
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store']);
 });

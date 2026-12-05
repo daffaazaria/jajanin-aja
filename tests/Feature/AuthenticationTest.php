@@ -76,12 +76,14 @@ class AuthenticationTest extends TestCase
 
     public function test_seller_can_register_with_restaurant(): void
     {
-        $response = $this->post('/register', [
-            'name' => 'Pemilik Warung',
+        $this->get('/register/restaurant')->assertOk();
+
+        $response = $this->post('/register/restaurant', [
+            'owner_name' => 'Pemilik Warung',
+            'phone' => '081234567890',
             'email' => 'seller@example.com',
             'password' => 'password123',
             'password_confirmation' => 'password123',
-            'role' => 'seller',
             'restaurant_name' => 'Warung Baru',
             'restaurant_address' => 'Jl. Kampus 123',
             'restaurant_description' => 'Makanan rumahan',
@@ -96,6 +98,7 @@ class AuthenticationTest extends TestCase
         $this->assertDatabaseHas('restaurants', [
             'name' => 'Warung Baru',
             'address' => 'Jl. Kampus 123',
+            'phone' => '081234567890',
             'is_active' => false,
             'is_open' => false,
         ]);

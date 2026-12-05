@@ -46,6 +46,9 @@
                     <a href="{{ route('login') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
                         Masuk
                     </a>
+                    <a href="{{ route('register.restaurant') }}" class="rounded-full border border-[#dfe7db] px-3 py-2 text-sm font-bold text-[#405143] hover:border-[#d96a34]">
+                        Daftar Restoran
+                    </a>
                     <a href="{{ route('register') }}" class="rounded-full bg-[#263b2c] px-4 py-2 text-sm font-bold text-white">
                         Daftar
                     </a>

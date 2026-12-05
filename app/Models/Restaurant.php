@@ -19,6 +19,7 @@ class Restaurant extends Model
         'slug',
         'description',
         'address',
+        'phone',
         'pickup_instructions',
         'latitude',
         'longitude',

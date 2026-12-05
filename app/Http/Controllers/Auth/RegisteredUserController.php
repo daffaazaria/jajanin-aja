@@ -21,45 +21,68 @@ class RegisteredUserController extends Controller
         return view('auth.register');
     }
 
+    public function createSeller(): View
+    {
+        return view('auth.register-seller');
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::defaults()],
-            'role' => ['nullable', 'in:buyer,seller'],
-            'restaurant_name' => ['required_if:role,seller', 'nullable', 'string', 'max:255'],
-            'restaurant_address' => ['required_if:role,seller', 'nullable', 'string', 'max:255'],
+        ]);
+
+        $user = User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role' => 'buyer',
+        ]);
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('restaurants.index');
+    }
+
+    public function storeSeller(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'owner_name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'confirmed', Password::defaults()],
+            'phone' => ['required', 'string', 'max:30'],
+            'restaurant_name' => ['required', 'string', 'max:255'],
+            'restaurant_address' => ['required', 'string', 'max:255'],
             'restaurant_description' => ['nullable', 'string', 'max:1000'],
             'pickup_instructions' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $role = $validated['role'] ?? 'buyer';
-
-        $user = DB::transaction(function () use ($validated, $role): User {
+        $user = DB::transaction(function () use ($validated): User {
             $user = User::create([
-                'name' => $validated['name'],
+                'name' => $validated['owner_name'],
                 'email' => $validated['email'],
                 'password' => Hash::make($validated['password']),
-                'role' => $role,
+                'role' => 'seller',
             ]);
 
-            if ($role === 'seller') {
-                $restaurantName = $validated['restaurant_name'];
-                $baseSlug = Str::slug($restaurantName);
-                $slug = $baseSlug.'-'.Str::lower(Str::random(6));
+            $restaurantName = $validated['restaurant_name'];
+            $baseSlug = Str::slug($restaurantName);
+            $slug = $baseSlug.'-'.Str::lower(Str::random(6));
 
-                Restaurant::create([
-                    'owner_id' => $user->id,
-                    'name' => $restaurantName,
-                    'slug' => $slug,
-                    'description' => $validated['restaurant_description'] ?? null,
-                    'address' => $validated['restaurant_address'],
-                    'pickup_instructions' => $validated['pickup_instructions'] ?? null,
-                    'is_active' => false,
-                    'is_open' => false,
-                ]);
-            }
+            Restaurant::create([
+                'owner_id' => $user->id,
+                'name' => $restaurantName,
+                'slug' => $slug,
+                'description' => $validated['restaurant_description'] ?? null,
+                'address' => $validated['restaurant_address'],
+                'phone' => $validated['phone'],
+                'pickup_instructions' => $validated['pickup_instructions'] ?? null,
+                'is_active' => false,
+                'is_open' => false,
+            ]);
 
             return $user;
         });
@@ -67,11 +90,7 @@ class RegisteredUserController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        if ($role === 'seller') {
-            return redirect()->route('seller.dashboard')
-                ->with('status', 'Pendaftaran restoran berhasil. Menunggu aktivasi admin.');
-        }
-
-        return redirect()->route('restaurants.index');
+        return redirect()->route('seller.dashboard')
+            ->with('status', 'Pendaftaran restoran berhasil. Menunggu aktivasi admin.');
     }
 }
