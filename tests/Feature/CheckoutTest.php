@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class CheckoutTest extends TestCase
@@ -37,7 +38,7 @@ class CheckoutTest extends TestCase
             ->assertSee('Warung Contoh')
             ->assertSee('Nasi Ayam')
             ->assertSee('Rp36.000')
-            ->assertSee('Pembayaran online belum aktif.');
+            ->assertSee('Bayar dengan Midtrans');
     }
 
     public function test_checkout_creates_order_snapshots_and_clears_the_cart(): void
@@ -155,5 +156,88 @@ class CheckoutTest extends TestCase
         $this->actingAs($otherBuyer)
             ->get(route('orders.show', $order->order_number))
             ->assertNotFound();
+    }
+
+    public function test_checkout_redirects_to_midtrans_snap_when_configured(): void
+    {
+        config()->set('services.midtrans.server_key', 'server-test');
+        config()->set('services.midtrans.is_production', false);
+
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'snap-token',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token',
+            ], 201),
+        ]);
+
+        $buyer = User::factory()->create(['role' => 'buyer']);
+        $restaurant = Restaurant::factory()->create();
+        $menuItem = MenuItem::factory()->for($restaurant)->create(['price' => 15000]);
+        $cart = Cart::query()->create([
+            'user_id' => $buyer->id,
+            'restaurant_id' => $restaurant->id,
+        ]);
+        $cart->items()->create([
+            'menu_item_id' => $menuItem->id,
+            'quantity' => 2,
+        ]);
+
+        $this->actingAs($buyer)
+            ->post(route('checkout.store'))
+            ->assertRedirect('https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token');
+
+        $order = Order::query()->firstOrFail();
+        $this->assertNotNull($order->midtrans_order_id);
+        $this->assertSame(
+            'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token',
+            $order->midtrans_redirect_url,
+        );
+
+        Http::assertSent(fn ($request): bool => str($request->url())->is('https://app.sandbox.midtrans.com/snap/v1/transactions')
+            && $request->hasHeader('Authorization')
+        );
+    }
+
+    public function test_midtrans_webhook_marks_matching_order_as_paid(): void
+    {
+        config()->set('services.midtrans.server_key', 'server-test');
+
+        $buyer = User::factory()->create(['role' => 'buyer']);
+        $restaurant = Restaurant::factory()->create();
+        $order = Order::query()->create([
+            'user_id' => $buyer->id,
+            'restaurant_id' => $restaurant->id,
+            'order_number' => 'JAJ-WEBHOOK-TEST',
+            'buyer_name' => $buyer->name,
+            'buyer_email' => $buyer->email,
+            'status' => 'awaiting_payment',
+            'payment_status' => 'pending',
+            'subtotal' => 30000,
+            'total' => 30000,
+            'midtrans_order_id' => 'JAJ-MIDTRANS-TEST',
+        ]);
+
+        $payload = [
+            'order_id' => 'JAJ-MIDTRANS-TEST',
+            'status_code' => '200',
+            'gross_amount' => '30000.00',
+            'transaction_status' => 'settlement',
+            'transaction_id' => 'midtrans-transaction-123',
+            'payment_type' => 'qris',
+            'fraud_status' => 'accept',
+        ];
+        $payload['signature_key'] = hash('sha512',
+            $payload['order_id'].$payload['status_code'].'30000.00'.'server-test'
+        );
+
+        $this->post(route('midtrans.notification'), $payload)
+            ->assertOk();
+
+        $order->refresh();
+        $this->assertSame('paid', $order->payment_status);
+        $this->assertSame('processing', $order->status);
+        $this->assertSame('midtrans-transaction-123', $order->midtrans_transaction_id);
+        $this->assertNotNull($order->paid_at);
     }
 }

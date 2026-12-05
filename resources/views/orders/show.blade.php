@@ -21,7 +21,11 @@
             </div>
 
             <div class="mt-6 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
-                Pembayaran online belum terhubung. Pesanan ini belum diteruskan ke penjual dan belum siap diambil.
+                @if ($order->payment_status === 'paid')
+                    Pembayaran terkonfirmasi. Pesanan sedang diproses restoran.
+                @else
+                    Pesanan akan diteruskan ke penjual setelah pembayaran terkonfirmasi oleh Midtrans.
+                @endif
             </div>
 
             <div class="mt-7 border-b border-[#eeeae1] pb-5">

@@ -18,6 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureUserRole::class,
             'buyer' => EnsureBuyerRole::class,
         ]);
+        $middleware->validateCsrfTokens(except: [
+            'payments/midtrans/notification',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

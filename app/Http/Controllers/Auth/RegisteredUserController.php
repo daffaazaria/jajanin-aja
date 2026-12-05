@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,7 +13,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
-use App\Models\Restaurant;
 
 class RegisteredUserController extends Controller
 {
@@ -66,6 +66,11 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+
+        if ($role === 'seller') {
+            return redirect()->route('seller.dashboard')
+                ->with('status', 'Pendaftaran restoran berhasil. Menunggu aktivasi admin.');
+        }
 
         return redirect()->route('restaurants.index');
     }

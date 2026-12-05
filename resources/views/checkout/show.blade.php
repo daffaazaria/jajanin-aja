@@ -14,8 +14,7 @@
         </div>
 
         <div class="mt-7 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-900" role="note">
-            <strong>Pembayaran online belum aktif.</strong>
-            Checkout ini membuat pesanan berstatus menunggu pembayaran. Pesanan belum diteruskan ke restoran—jangan datang untuk pickup sampai pembayaran tersedia dan terkonfirmasi.
+            Setelah menekan tombol bayar, kamu akan diarahkan ke halaman aman Midtrans untuk menyelesaikan pembayaran.
         </div>
 
         <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -62,7 +61,7 @@
                 <form method="POST" action="{{ route('checkout.store') }}" class="mt-5">
                     @csrf
                     <button type="submit" class="w-full rounded-xl bg-[#e77a42] px-4 py-3.5 text-sm font-bold text-white hover:bg-[#d96a34]">
-                        Buat pesanan (pembayaran belum aktif)
+                        Bayar dengan Midtrans
                     </button>
                 </form>
             </aside>

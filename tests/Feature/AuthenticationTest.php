@@ -73,4 +73,32 @@ class AuthenticationTest extends TestCase
             'password_confirmation' => 'password123',
         ])->assertSessionHasErrors('email');
     }
+
+    public function test_seller_can_register_with_restaurant(): void
+    {
+        $response = $this->post('/register', [
+            'name' => 'Pemilik Warung',
+            'email' => 'seller@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'role' => 'seller',
+            'restaurant_name' => 'Warung Baru',
+            'restaurant_address' => 'Jl. Kampus 123',
+            'restaurant_description' => 'Makanan rumahan',
+            'pickup_instructions' => 'Ambil di kasir',
+        ]);
+
+        $this->assertAuthenticated();
+        $this->assertDatabaseHas('users', [
+            'email' => 'seller@example.com',
+            'role' => 'seller',
+        ]);
+        $this->assertDatabaseHas('restaurants', [
+            'name' => 'Warung Baru',
+            'address' => 'Jl. Kampus 123',
+            'is_active' => false,
+            'is_open' => false,
+        ]);
+        $response->assertRedirect('/seller/dashboard');
+    }
 }

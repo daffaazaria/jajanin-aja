@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use App\Models\Order;
 use Illuminate\Support\Facades\Log;
 
 class PaymentWebhookController extends Controller
@@ -24,7 +24,7 @@ class PaymentWebhookController extends Controller
 
         $serverKey = (string) config('services.midtrans.server_key');
         $expectedSignature = hash('sha512',
-            $payload['order_id'].$payload['status_code'].number_format((float) $payload['gross_amount'], 2, '.', '').$serverKey
+            $payload['order_id'].$payload['status_code'].(string) $payload['gross_amount'].$serverKey
         );
 
         if (! hash_equals($expectedSignature, $payload['signature_key'])) {

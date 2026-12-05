@@ -9,6 +9,7 @@ use App\Models\Restaurant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -126,7 +127,69 @@ class CheckoutController extends Controller
             return $order;
         }, attempts: 3);
 
-        return to_route('orders.show', $order->order_number)
-            ->with('status', 'Pesanan dibuat. Pembayaran online belum tersedia, jadi pesanan masih menunggu pembayaran.');
+        $serverKey = (string) config('services.midtrans.server_key');
+
+        if ($serverKey === '') {
+            return to_route('orders.show', $order->order_number)
+                ->with('status', 'Pesanan dibuat. Konfigurasi pembayaran Midtrans belum tersedia.');
+        }
+
+        $grossAmount = (int) round((float) $order->total);
+        $midtransOrderId = 'JAJ-'.Str::upper(Str::ulid());
+        $isProduction = (bool) config('services.midtrans.is_production');
+        $baseUrl = $isProduction
+            ? 'https://app.midtrans.com'
+            : 'https://app.sandbox.midtrans.com';
+
+        $response = Http::withBasicAuth($serverKey, '')
+            ->acceptJson()
+            ->connectTimeout(3)
+            ->timeout(10)
+            ->post($baseUrl.'/snap/v1/transactions', [
+                'transaction_details' => [
+                    'order_id' => $midtransOrderId,
+                    'gross_amount' => $grossAmount,
+                ],
+                'customer_details' => [
+                    'first_name' => $order->buyer_name,
+                    'email' => $order->buyer_email,
+                ],
+                'item_details' => $order->items->map(fn ($item): array => [
+                    'id' => (string) $item->menu_item_id,
+                    'price' => (int) round((float) $item->unit_price),
+                    'quantity' => $item->quantity,
+                    'name' => $item->item_name,
+                ])->all(),
+                'callbacks' => [
+                    'finish' => route('orders.show', $order->order_number),
+                ],
+                'notification_url' => route('midtrans.notification'),
+            ]);
+
+        if (! $response->successful()) {
+            $order->update([
+                'midtrans_order_id' => $midtransOrderId,
+            ]);
+
+            report('Midtrans Snap transaction could not be created: '.$response->body());
+
+            return to_route('orders.show', $order->order_number)
+                ->withErrors(['payment' => 'Pembayaran Midtrans sementara tidak tersedia. Silakan coba lagi.']);
+        }
+
+        $snap = $response->json();
+        $redirectUrl = $snap['redirect_url'] ?? null;
+
+        if (! is_string($redirectUrl) || $redirectUrl === '') {
+            return to_route('orders.show', $order->order_number)
+                ->withErrors(['payment' => 'Midtrans tidak mengembalikan tautan pembayaran.']);
+        }
+
+        $order->update([
+            'midtrans_order_id' => $midtransOrderId,
+            'midtrans_redirect_url' => $redirectUrl,
+        ]);
+
+        return redirect()->away($redirectUrl);
     }
 }
