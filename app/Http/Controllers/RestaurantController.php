@@ -51,16 +51,23 @@ class RestaurantController extends Controller
         ]);
     }
 
-    public function show(Restaurant $restaurant): View
+    public function show(Request $request, Restaurant $restaurant): View
     {
         abort_unless($restaurant->is_active, 404);
 
-        $menuItems = $restaurant->menuItems()
+        $menuItemsQuery = $restaurant->menuItems()
             ->where('is_available', true)
             ->with('category')
             ->orderBy('category_id')
-            ->orderBy('name')
-            ->get();
+            ->orderBy('name');
+
+        if ($request->user()?->hasRole('buyer')) {
+            $menuItemsQuery->withExists([
+                'favoritedByUsers as is_favorited' => fn (Builder $query) => $query->whereKey($request->user()->getKey()),
+            ]);
+        }
+
+        $menuItems = $menuItemsQuery->get();
 
         return view('restaurants.show', [
             'restaurant' => $restaurant,

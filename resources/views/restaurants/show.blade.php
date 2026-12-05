@@ -67,6 +67,23 @@
                             @if ($menuItem->description)
                                 <p class="mt-2 text-sm leading-5 text-[#788278]">{{ $menuItem->description }}</p>
                             @endif
+                            @auth
+                                @if (auth()->user()->hasRole('buyer'))
+                                    <form method="POST"
+                                        action="{{ $menuItem->is_favorited ? route('favorites.destroy', $menuItem) : route('favorites.store', $menuItem) }}"
+                                        class="mt-3">
+                                        @csrf
+                                        @if ($menuItem->is_favorited)
+                                            @method('DELETE')
+                                        @endif
+                                        <button type="submit" class="rounded-lg border border-[#f2d5c6] px-3 py-2 text-xs font-bold text-[#c15b38] hover:bg-[#fff5ef]">
+                                            {{ $menuItem->is_favorited ? '♥ Tersimpan · Hapus favorit' : '♡ Simpan ke favorit' }}
+                                        </button>
+                                    </form>
+                                @endif
+                            @else
+                                <a href="{{ route('login') }}" class="mt-3 inline-flex text-xs font-bold text-[#d96a34]">Masuk untuk menyimpan favorit</a>
+                            @endauth
                             @if ($restaurant->is_open)
                                 @auth
                                     @if (auth()->user()->hasRole('buyer'))

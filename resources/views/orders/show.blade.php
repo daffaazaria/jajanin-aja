@@ -12,11 +12,23 @@
             <div class="flex flex-wrap items-start justify-between gap-5">
                 <div>
                     <p class="text-sm font-bold uppercase tracking-[0.16em] text-[#df7844]">Pesanan berhasil dibuat</p>
-                    <h1 class="mt-2 text-2xl font-black text-[#263b2c] sm:text-3xl">Menunggu pembayaran</h1>
+                    <h1 class="mt-2 text-2xl font-black text-[#263b2c] sm:text-3xl">
+                        @if ($order->payment_status !== 'paid')
+                            Menunggu pembayaran
+                        @else
+                            {{ match ($order->status) {
+                                'processing' => 'Pesanan sedang diproses',
+                                'preparing' => 'Pesanan sedang disiapkan',
+                                'ready_for_pickup' => 'Pesanan siap diambil',
+                                'completed' => 'Pesanan selesai',
+                                default => 'Pembayaran berhasil',
+                            } }}
+                        @endif
+                    </h1>
                     <p class="mt-2 text-sm text-[#788278]">Nomor pesanan: <span class="font-bold text-[#405143]">{{ $order->order_number }}</span></p>
                 </div>
-                <span class="rounded-full bg-amber-50 px-4 py-2 text-sm font-bold text-amber-800">
-                    Belum dibayar
+                <span class="rounded-full px-4 py-2 text-sm font-bold {{ $order->payment_status === 'paid' ? 'bg-[#e7f2e4] text-[#456640]' : 'bg-amber-50 text-amber-800' }}">
+                    {{ $order->payment_status === 'paid' ? 'Sudah dibayar' : 'Belum dibayar' }}
                 </span>
             </div>
 
@@ -56,6 +68,9 @@
                 <span class="font-bold text-[#263b2c]">Total pesanan</span>
                 <span class="text-lg font-black text-[#d96a34]">Rp{{ number_format((float) $order->total, 0, ',', '.') }}</span>
             </div>
+            <a href="{{ route('orders.chat', $order->order_number) }}" class="mt-6 inline-flex rounded-xl border border-[#ddd9cf] px-5 py-3 text-sm font-bold text-[#405143]">
+                Chat dengan pemilik resto
+            </a>
         </div>
     </section>
 @endsection

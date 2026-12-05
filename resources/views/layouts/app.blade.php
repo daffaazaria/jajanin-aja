@@ -26,14 +26,20 @@
                         <a href="{{ route('cart.index') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
                             Keranjang
                         </a>
+                        <a href="{{ route('favorites.index') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
+                            Favorit
+                        </a>
                     @endif
                     @if (auth()->user()->hasRole('seller'))
                         <a href="{{ route('seller.dashboard') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
-                            Dashboard
+                            Seller Center
                         </a>
                     @elseif (auth()->user()->hasRole('admin'))
                         <a href="{{ route('admin.dashboard') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
                             Dashboard
+                        </a>
+                        <a href="{{ route('admin.restaurants.index') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
+                            Review resto
                         </a>
                     @endif
                     <form method="POST" action="{{ route('logout') }}">
