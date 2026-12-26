@@ -25,7 +25,7 @@ class AuthenticatedSessionController extends Controller
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             throw ValidationException::withMessages([
-                'email' => 'Email atau kata sandi tidak sesuai.',
+                'email' => __('Email atau kata sandi tidak sesuai.'),
             ]);
         }
 

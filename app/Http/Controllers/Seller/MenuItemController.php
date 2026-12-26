@@ -65,7 +65,7 @@ class MenuItemController extends Controller
         $validated['is_available'] = $request->boolean('is_available');
         MenuItem::query()->create($validated);
 
-        return to_route('seller.menu-items.index')->with('status', 'Menu berhasil ditambahkan.');
+        return to_route('seller.menu-items.index')->with('status', __('Menu berhasil ditambahkan.'));
     }
 
     public function edit(Request $request, MenuItem $menuItem): View
@@ -93,14 +93,14 @@ class MenuItemController extends Controller
         $validated['is_available'] = $request->boolean('is_available');
         $menuItem->update($validated);
 
-        return to_route('seller.menu-items.index')->with('status', 'Menu berhasil diperbarui.');
+        return to_route('seller.menu-items.index')->with('status', __('Menu berhasil diperbarui.'));
     }
 
     public function destroy(Request $request, MenuItem $menuItem): RedirectResponse
     {
         $this->ownedActiveMenuItem($request, $menuItem)->delete();
 
-        return to_route('seller.menu-items.index')->with('status', 'Menu berhasil dihapus.');
+        return to_route('seller.menu-items.index')->with('status', __('Menu berhasil dihapus.'));
     }
 
     /**

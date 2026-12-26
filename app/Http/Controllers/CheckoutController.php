@@ -24,7 +24,7 @@ class CheckoutController extends Controller
 
         if (! $cart || $cart->items->isEmpty()) {
             return to_route('cart.index')
-                ->withErrors(['cart' => 'Tambahkan menu ke keranjang sebelum checkout.']);
+                ->withErrors(['cart' => __('Tambahkan menu ke keranjang sebelum checkout.')]);
         }
 
         $subtotalCents = $cart->items->sum(
@@ -39,7 +39,12 @@ class CheckoutController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $order = DB::transaction(function () use ($request): Order {
+        $validated = $request->validate([
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+        $notes = trim($validated['notes'] ?? '');
+
+        $order = DB::transaction(function () use ($request, $notes): Order {
             $user = $request->user();
             $user->newQuery()
                 ->whereKey($user->getKey())
@@ -50,7 +55,7 @@ class CheckoutController extends Controller
 
             if (! $cart) {
                 throw ValidationException::withMessages([
-                    'cart' => 'Keranjang kosong. Tambahkan menu sebelum checkout.',
+                    'cart' => __('Keranjang kosong. Tambahkan menu sebelum checkout.'),
                 ]);
             }
 
@@ -58,7 +63,7 @@ class CheckoutController extends Controller
 
             if ($cartItems->isEmpty()) {
                 throw ValidationException::withMessages([
-                    'cart' => 'Keranjang kosong. Tambahkan menu sebelum checkout.',
+                    'cart' => __('Keranjang kosong. Tambahkan menu sebelum checkout.'),
                 ]);
             }
 
@@ -68,7 +73,7 @@ class CheckoutController extends Controller
 
             if (! $restaurant->is_active || ! $restaurant->is_open) {
                 throw ValidationException::withMessages([
-                    'cart' => 'Restoran sedang tidak menerima pesanan. Keranjangmu belum diubah.',
+                    'cart' => __('Restoran sedang tidak menerima pesanan. Keranjangmu belum diubah.'),
                 ]);
             }
 
@@ -90,7 +95,7 @@ class CheckoutController extends Controller
                     || ! $menuItem->is_available
                 ) {
                     throw ValidationException::withMessages([
-                        'cart' => 'Ada menu yang sudah tidak tersedia. Keranjangmu belum diubah.',
+                        'cart' => __('Ada menu yang sudah tidak tersedia. Keranjangmu belum diubah.'),
                     ]);
                 }
 
@@ -115,6 +120,7 @@ class CheckoutController extends Controller
                 'order_number' => Str::upper('JAJ-'.Str::ulid()),
                 'buyer_name' => $user->name,
                 'buyer_email' => $user->email,
+                'notes' => $notes !== '' ? $notes : null,
                 'status' => 'awaiting_payment',
                 'payment_status' => 'pending',
                 'subtotal' => $total,
@@ -131,7 +137,7 @@ class CheckoutController extends Controller
 
         if ($serverKey === '') {
             return to_route('orders.show', $order->order_number)
-                ->with('status', 'Pesanan dibuat. Konfigurasi pembayaran Midtrans belum tersedia.');
+                ->with('status', __('Pesanan dibuat. Konfigurasi pembayaran Midtrans belum tersedia.'));
         }
 
         $grossAmount = (int) round((float) $order->total);
@@ -174,7 +180,7 @@ class CheckoutController extends Controller
             report('Midtrans Snap transaction could not be created: '.$response->body());
 
             return to_route('orders.show', $order->order_number)
-                ->withErrors(['payment' => 'Pembayaran Midtrans sementara tidak tersedia. Silakan coba lagi.']);
+                ->withErrors(['payment' => __('Pembayaran Midtrans sementara tidak tersedia. Silakan coba lagi.')]);
         }
 
         $snap = $response->json();
@@ -182,7 +188,7 @@ class CheckoutController extends Controller
 
         if (! is_string($redirectUrl) || $redirectUrl === '') {
             return to_route('orders.show', $order->order_number)
-                ->withErrors(['payment' => 'Midtrans tidak mengembalikan tautan pembayaran.']);
+                ->withErrors(['payment' => __('Midtrans tidak mengembalikan tautan pembayaran.')]);
         }
 
         $order->update([

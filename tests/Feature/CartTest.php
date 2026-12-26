@@ -38,6 +38,7 @@ class CartTest extends TestCase
             ->get(route('cart.index'))
             ->assertOk()
             ->assertSee('Rp60.000')
+            ->assertSee('Pembayaran dilanjutkan di halaman checkout.')
             ->assertSee('Lanjut ke checkout');
     }
 

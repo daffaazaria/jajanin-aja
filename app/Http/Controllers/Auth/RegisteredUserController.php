@@ -91,6 +91,6 @@ class RegisteredUserController extends Controller
         $request->session()->regenerate();
 
         return redirect()->route('seller.dashboard')
-            ->with('status', 'Pendaftaran restoran berhasil. Menunggu aktivasi admin.');
+            ->with('status', __('Pendaftaran restoran berhasil. Menunggu aktivasi admin.'));
     }
 }

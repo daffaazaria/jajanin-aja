@@ -27,7 +27,7 @@ class RestaurantController extends Controller
 
         return to_route('seller.dashboard')->with(
             'status',
-            $restaurant->is_open ? 'Restoran sekarang buka.' : 'Restoran sekarang tutup.',
+            $restaurant->is_open ? __('Restoran sekarang buka.') : __('Restoran sekarang tutup.'),
         );
     }
 }

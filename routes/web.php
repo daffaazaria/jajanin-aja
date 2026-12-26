@@ -15,10 +15,21 @@ use App\Http\Controllers\Seller\OrderController as SellerOrderController;
 use App\Http\Controllers\Seller\RestaurantController as SellerRestaurantController;
 use App\Http\Controllers\SellerDashboardController;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [RestaurantController::class, 'index'])->name('restaurants.index');
 Route::get('/restaurants/{restaurant:slug}', [RestaurantController::class, 'show'])->name('restaurants.show');
+Route::post('/language', function (Request $request): RedirectResponse {
+    $validated = $request->validate([
+        'locale' => ['required', 'in:id,en'],
+    ]);
+
+    $request->session()->put('locale', $validated['locale']);
+
+    return back();
+})->name('language.update');
 
 Route::post('/payments/midtrans/notification', PaymentWebhookController::class)
     ->name('midtrans.notification');
@@ -70,10 +81,13 @@ Route::middleware(['auth', 'buyer'])->group(function (): void {
     Route::delete('/cart', [CartController::class, 'clear'])->name('cart.clear');
     Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout.show');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order:order_number}', [OrderController::class, 'show'])->name('orders.show');
 });
 
 Route::middleware(['auth', 'role:buyer,seller'])->group(function (): void {
     Route::get('/orders/{order:order_number}/chat', [OrderChatController::class, 'show'])->name('orders.chat');
+    Route::get('/orders/{order:order_number}/chat/messages', [OrderChatController::class, 'messages'])
+        ->name('orders.chat.messages');
     Route::post('/orders/{order:order_number}/chat', [OrderChatController::class, 'store'])->name('orders.chat.store');
 });

@@ -49,19 +49,19 @@ class CartController extends Controller
 
             if (! $freshMenuItem->is_available || ! $freshMenuItem->restaurant->is_active) {
                 throw ValidationException::withMessages([
-                    'cart' => 'Menu ini sedang tidak tersedia.',
+                    'cart' => __('Menu ini sedang tidak tersedia.'),
                 ]);
             }
 
             if (! $freshMenuItem->restaurant->is_open) {
                 throw ValidationException::withMessages([
-                    'cart' => 'Restoran sedang tutup dan belum menerima pesanan.',
+                    'cart' => __('Restoran sedang tutup dan belum menerima pesanan.'),
                 ]);
             }
 
             if ($cart && $cart->restaurant_id !== $freshMenuItem->restaurant_id) {
                 throw ValidationException::withMessages([
-                    'cart' => 'Keranjangmu berisi menu dari restoran lain. Kosongkan keranjang sebelum memilih restoran baru.',
+                    'cart' => __('Keranjangmu berisi menu dari restoran lain. Kosongkan keranjang sebelum memilih restoran baru.'),
                 ]);
             }
 
@@ -78,7 +78,7 @@ class CartController extends Controller
 
             if ($quantity > 20) {
                 throw ValidationException::withMessages([
-                    'cart' => 'Jumlah maksimal untuk satu menu adalah 20.',
+                    'cart' => __('Jumlah maksimal untuk satu menu adalah 20.'),
                 ]);
             }
 
@@ -92,7 +92,7 @@ class CartController extends Controller
             }
         });
 
-        return back()->with('status', 'Menu berhasil ditambahkan ke keranjang.');
+        return back()->with('status', __('Menu berhasil ditambahkan ke keranjang.'));
     }
 
     public function update(Request $request, CartItem $cartItem): RedirectResponse
@@ -116,13 +116,13 @@ class CartController extends Controller
             || ! $ownedCartItem->menuItem->restaurant->is_open
         ) {
             throw ValidationException::withMessages([
-                'cart' => 'Menu ini tidak dapat diperbarui karena sedang tidak tersedia.',
+                'cart' => __('Menu ini tidak dapat diperbarui karena sedang tidak tersedia.'),
             ]);
         }
 
         $ownedCartItem->update(['quantity' => $validated['quantity']]);
 
-        return to_route('cart.index')->with('status', 'Jumlah menu berhasil diperbarui.');
+        return to_route('cart.index')->with('status', __('Jumlah menu berhasil diperbarui.'));
     }
 
     public function destroy(Request $request, CartItem $cartItem): RedirectResponse
@@ -138,13 +138,13 @@ class CartController extends Controller
             $cart->delete();
         }
 
-        return to_route('cart.index')->with('status', 'Menu dihapus dari keranjang.');
+        return to_route('cart.index')->with('status', __('Menu dihapus dari keranjang.'));
     }
 
     public function clear(Request $request): RedirectResponse
     {
         $request->user()->cart()->delete();
 
-        return to_route('cart.index')->with('status', 'Keranjang berhasil dikosongkan.');
+        return to_route('cart.index')->with('status', __('Keranjang berhasil dikosongkan.'));
     }
 }

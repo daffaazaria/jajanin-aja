@@ -41,7 +41,7 @@ class OrderController extends Controller
 
         if ($order->payment_status !== 'paid') {
             throw ValidationException::withMessages([
-                'order' => 'Pesanan hanya dapat diproses setelah pembayaran terkonfirmasi.',
+                'order' => __('Pesanan hanya dapat diproses setelah pembayaran terkonfirmasi.'),
             ]);
         }
 
@@ -53,12 +53,12 @@ class OrderController extends Controller
 
         if (($nextStatuses[$order->status] ?? null) !== $validated['status']) {
             throw ValidationException::withMessages([
-                'status' => 'Status pesanan tidak dapat dilewati atau diubah mundur.',
+                'status' => __('Status pesanan tidak dapat dilewati atau diubah mundur.'),
             ]);
         }
 
         $order->update(['status' => $validated['status']]);
 
-        return to_route('seller.orders.index')->with('status', 'Status pesanan diperbarui.');
+        return to_route('seller.orders.index')->with('status', __('Status pesanan diperbarui.'));
     }
 }

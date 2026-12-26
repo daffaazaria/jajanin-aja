@@ -115,4 +115,47 @@ class FavoritesAndOrderChatTest extends TestCase
             'body' => 'Ya, sedang disiapkan.',
         ]);
     }
+
+    public function test_order_participant_can_fetch_only_new_chat_messages(): void
+    {
+        $owner = User::factory()->create(['role' => 'seller']);
+        $buyer = User::factory()->create(['role' => 'buyer']);
+        $otherBuyer = User::factory()->create(['role' => 'buyer']);
+        $restaurant = Restaurant::factory()->for($owner, 'owner')->create(['is_active' => true]);
+        $order = Order::query()->create([
+            'user_id' => $buyer->id,
+            'restaurant_id' => $restaurant->id,
+            'order_number' => 'JAJ-CHAT-POLL',
+            'buyer_name' => $buyer->name,
+            'buyer_email' => $buyer->email,
+            'status' => 'awaiting_payment',
+            'payment_status' => 'pending',
+            'subtotal' => 12000,
+            'total' => 12000,
+        ]);
+        $earlierMessage = $order->messages()->create([
+            'sender_id' => $buyer->id,
+            'body' => 'Pesanan sudah diterima?',
+        ]);
+        $newMessage = $order->messages()->create([
+            'sender_id' => $owner->id,
+            'body' => 'Ya, sedang disiapkan.',
+        ]);
+
+        $this->actingAs($buyer)
+            ->getJson(route('orders.chat.messages', [
+                'order' => $order->order_number,
+                'after' => $earlierMessage->id,
+            ]))
+            ->assertOk()
+            ->assertJsonCount(1, 'messages')
+            ->assertJsonPath('messages.0.id', $newMessage->id)
+            ->assertJsonPath('messages.0.sender_id', $owner->id)
+            ->assertJsonPath('messages.0.sender_name', $owner->name)
+            ->assertJsonPath('messages.0.body', 'Ya, sedang disiapkan.');
+
+        $this->actingAs($otherBuyer)
+            ->getJson(route('orders.chat.messages', $order->order_number))
+            ->assertNotFound();
+    }
 }

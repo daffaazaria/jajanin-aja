@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureBuyerRole;
 use App\Http\Middleware\EnsureUserRole;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureUserRole::class,
             'buyer' => EnsureBuyerRole::class,
         ]);
+        $middleware->appendToGroup('web', SetLocale::class);
         $middleware->validateCsrfTokens(except: [
             'payments/midtrans/notification',
         ]);

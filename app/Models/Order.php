@@ -14,6 +14,7 @@ class Order extends Model
         'order_number',
         'buyer_name',
         'buyer_email',
+        'notes',
         'status',
         'payment_status',
         'subtotal',
@@ -52,6 +53,6 @@ class Order extends Model
 
     public function messages(): HasMany
     {
-        return $this->hasMany(OrderMessage::class);
+        return $this->hasMany(OrderMessage::class)->orderBy('id');
     }
 }

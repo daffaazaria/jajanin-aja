@@ -30,6 +30,6 @@ class RestaurantApprovalController extends Controller
         ]);
 
         return to_route('admin.restaurants.index')
-            ->with('status', 'Restoran disetujui dan dapat mulai mengelola menunya.');
+            ->with('status', __('Restoran disetujui dan dapat mulai mengelola menunya.'));
     }
 }

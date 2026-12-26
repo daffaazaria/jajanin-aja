@@ -27,13 +27,13 @@ class MenuFavoriteController extends Controller
 
         $request->user()->favoriteMenuItems()->syncWithoutDetaching([$menuItem->id]);
 
-        return back()->with('status', 'Menu ditambahkan ke favorit.');
+        return back()->with('status', __('Menu ditambahkan ke favorit.'));
     }
 
     public function destroy(Request $request, MenuItem $menuItem): RedirectResponse
     {
         $request->user()->favoriteMenuItems()->detach($menuItem->id);
 
-        return back()->with('status', 'Menu dihapus dari favorit.');
+        return back()->with('status', __('Menu dihapus dari favorit.'));
     }
 }

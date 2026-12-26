@@ -94,6 +94,65 @@ class CheckoutTest extends TestCase
             ->assertSee('Nasi Ayam Spesial');
     }
 
+    public function test_buyer_can_add_a_note_for_the_restaurant_during_checkout(): void
+    {
+        config()->set('services.midtrans.server_key', '');
+
+        $seller = User::factory()->create(['role' => 'seller']);
+        $buyer = User::factory()->create(['role' => 'buyer']);
+        $restaurant = Restaurant::factory()->for($seller, 'owner')->create(['is_active' => true]);
+        $menuItem = MenuItem::factory()->for($restaurant)->create();
+        $cart = Cart::query()->create([
+            'user_id' => $buyer->id,
+            'restaurant_id' => $restaurant->id,
+        ]);
+        $cart->items()->create([
+            'menu_item_id' => $menuItem->id,
+            'quantity' => 1,
+        ]);
+
+        $this->actingAs($buyer)
+            ->post(route('checkout.store'), ['notes' => 'Tidak pedas, sambal dipisah'])
+            ->assertRedirect();
+
+        $order = Order::query()->firstOrFail();
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'notes' => 'Tidak pedas, sambal dipisah',
+        ]);
+
+        $this->get(route('orders.show', $order->order_number))
+            ->assertOk()
+            ->assertSee('Tidak pedas, sambal dipisah');
+
+        $this->actingAs($seller)
+            ->get(route('seller.orders.index'))
+            ->assertOk()
+            ->assertSee('Tidak pedas, sambal dipisah');
+    }
+
+    public function test_checkout_rejects_notes_longer_than_500_characters(): void
+    {
+        $buyer = User::factory()->create(['role' => 'buyer']);
+        $restaurant = Restaurant::factory()->create();
+        $menuItem = MenuItem::factory()->for($restaurant)->create();
+        $cart = Cart::query()->create([
+            'user_id' => $buyer->id,
+            'restaurant_id' => $restaurant->id,
+        ]);
+        $cartItem = $cart->items()->create([
+            'menu_item_id' => $menuItem->id,
+            'quantity' => 1,
+        ]);
+
+        $this->actingAs($buyer)
+            ->post(route('checkout.store'), ['notes' => str_repeat('a', 501)])
+            ->assertSessionHasErrors('notes');
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseHas('cart_items', ['id' => $cartItem->id]);
+    }
+
     public function test_checkout_does_not_create_an_order_if_a_menu_is_no_longer_available(): void
     {
         $buyer = User::factory()->create(['role' => 'buyer']);
@@ -156,6 +215,110 @@ class CheckoutTest extends TestCase
         $this->actingAs($otherBuyer)
             ->get(route('orders.show', $order->order_number))
             ->assertNotFound();
+    }
+
+    public function test_pending_order_with_midtrans_url_can_resume_payment(): void
+    {
+        $buyer = User::factory()->create(['role' => 'buyer']);
+        $restaurant = Restaurant::factory()->create();
+        $order = Order::query()->create([
+            'user_id' => $buyer->id,
+            'restaurant_id' => $restaurant->id,
+            'order_number' => 'JAJ-RESUME-PAYMENT',
+            'buyer_name' => $buyer->name,
+            'buyer_email' => $buyer->email,
+            'status' => 'awaiting_payment',
+            'payment_status' => 'pending',
+            'subtotal' => 10000,
+            'total' => 10000,
+            'midtrans_redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/test-token',
+        ]);
+
+        $this->actingAs($buyer)
+            ->get(route('orders.show', $order->order_number))
+            ->assertOk()
+            ->assertSee('Lanjutkan pembayaran')
+            ->assertSee($order->midtrans_redirect_url);
+    }
+
+    public function test_paid_order_does_not_offer_to_resume_payment(): void
+    {
+        $buyer = User::factory()->create(['role' => 'buyer']);
+        $restaurant = Restaurant::factory()->create();
+        $order = Order::query()->create([
+            'user_id' => $buyer->id,
+            'restaurant_id' => $restaurant->id,
+            'order_number' => 'JAJ-PAID-ORDER',
+            'buyer_name' => $buyer->name,
+            'buyer_email' => $buyer->email,
+            'status' => 'processing',
+            'payment_status' => 'paid',
+            'subtotal' => 10000,
+            'total' => 10000,
+            'midtrans_redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/test-token',
+        ]);
+
+        $this->actingAs($buyer)
+            ->get(route('orders.show', $order->order_number))
+            ->assertOk()
+            ->assertDontSee('Lanjutkan pembayaran');
+    }
+
+    public function test_buyer_can_view_only_their_own_order_history(): void
+    {
+        $buyer = User::factory()->create(['role' => 'buyer']);
+        $otherBuyer = User::factory()->create(['role' => 'buyer']);
+        $restaurant = Restaurant::factory()->create(['name' => 'Warung Riwayat']);
+        $ownOrder = Order::query()->create([
+            'user_id' => $buyer->id,
+            'restaurant_id' => $restaurant->id,
+            'order_number' => 'JAJ-HISTORY-OWN',
+            'buyer_name' => $buyer->name,
+            'buyer_email' => $buyer->email,
+            'status' => 'ready_for_pickup',
+            'payment_status' => 'paid',
+            'subtotal' => 25000,
+            'total' => 25000,
+        ]);
+        $ownOrder->items()->create([
+            'item_name' => 'Nasi Goreng',
+            'unit_price' => 25000,
+            'quantity' => 1,
+            'line_total' => 25000,
+        ]);
+        Order::query()->create([
+            'user_id' => $otherBuyer->id,
+            'restaurant_id' => $restaurant->id,
+            'order_number' => 'JAJ-HISTORY-OTHER',
+            'buyer_name' => $otherBuyer->name,
+            'buyer_email' => $otherBuyer->email,
+            'status' => 'processing',
+            'payment_status' => 'paid',
+            'subtotal' => 18000,
+            'total' => 18000,
+        ]);
+
+        $this->actingAs($buyer)
+            ->get(route('orders.index'))
+            ->assertOk()
+            ->assertSee('Riwayat Pesanan')
+            ->assertSee('JAJ-HISTORY-OWN')
+            ->assertSee('Warung Riwayat')
+            ->assertSee('Rp25.000')
+            ->assertSee('Siap diambil')
+            ->assertDontSee('JAJ-HISTORY-OTHER');
+    }
+
+    public function test_order_history_requires_a_buyer_account(): void
+    {
+        $this->get(route('orders.index'))
+            ->assertRedirect(route('login'));
+
+        $seller = User::factory()->create(['role' => 'seller']);
+
+        $this->actingAs($seller)
+            ->get(route('orders.index'))
+            ->assertForbidden();
     }
 
     public function test_checkout_redirects_to_midtrans_snap_when_configured(): void

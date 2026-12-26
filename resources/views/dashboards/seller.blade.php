@@ -1,19 +1,19 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard Penjual')
+@section('title', __('Dashboard Penjual'))
 
 @section('content')
     <section class="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
         <div class="flex flex-wrap items-end justify-between gap-5">
             <div>
-                <p class="text-sm font-bold uppercase tracking-[0.16em] text-[#df7844]">Merchant portal</p>
-                <h1 class="mt-2 text-3xl font-black text-[#263b2c]">Seller Center</h1>
-                <p class="mt-2 text-[#788278]">Kelola restoran dan pesananmu dari satu tempat.</p>
+                <p class="text-sm font-bold uppercase tracking-[0.16em] text-[#df7844]">{{ __('Merchant portal') }}</p>
+                <h1 class="mt-2 text-3xl font-black text-[#263b2c]">{{ __('Seller Center') }}</h1>
+                <p class="mt-2 text-[#788278]">{{ __('Kelola restoran dan pesananmu dari satu tempat.') }}</p>
             </div>
             @if ($restaurants->contains('is_active', true))
                 <div class="flex gap-3">
-                    <a href="{{ route('seller.menu-items.index') }}" class="rounded-xl border border-[#ddd9cf] bg-white px-4 py-3 text-sm font-bold text-[#405143]">Kelola menu</a>
-                    <a href="{{ route('seller.orders.index') }}" class="rounded-xl bg-[#263b2c] px-4 py-3 text-sm font-bold text-white">Lihat pesanan</a>
+                    <a href="{{ route('seller.menu-items.index') }}" class="rounded-xl border border-[#ddd9cf] bg-white px-4 py-3 text-sm font-bold text-[#405143]">{{ __('Kelola menu') }}</a>
+                    <a href="{{ route('seller.orders.index') }}" class="rounded-xl bg-[#263b2c] px-4 py-3 text-sm font-bold text-white">{{ __('Lihat pesanan') }}</a>
                 </div>
             @endif
         </div>
@@ -26,32 +26,32 @@
                         <p class="mt-2 text-sm text-[#788278]">{{ $restaurant->address }}</p>
                     </div>
                     <span class="rounded-full px-4 py-2 text-sm font-bold {{ $restaurant->is_active ? 'bg-[#e7f2e4] text-[#456640]' : 'bg-amber-50 text-amber-800' }}">
-                        {{ $restaurant->is_active ? 'Disetujui' : 'Menunggu review admin' }}
+                        {{ $restaurant->is_active ? __('Disetujui') : __('Menunggu review admin') }}
                     </span>
                 </div>
                 @if ($restaurant->is_active)
                     <div class="mt-5 grid gap-3 border-t border-[#eeeae1] pt-5 sm:grid-cols-3">
-                        <p class="text-sm text-[#657361]"><strong class="text-[#263b2c]">{{ $restaurant->available_menu_items_count }}</strong> menu tersedia</p>
+                        <p class="text-sm text-[#657361]">{{ __(':count menu tersedia', ['count' => $restaurant->available_menu_items_count]) }}</p>
                         <form method="POST" action="{{ route('seller.restaurants.availability', $restaurant) }}">
                             @csrf
                             @method('PATCH')
                             <input type="hidden" name="is_open" value="{{ $restaurant->is_open ? '0' : '1' }}">
                             <button type="submit" class="text-sm font-bold text-[#405143]">
-                                Status: {{ $restaurant->is_open ? 'Buka · Tutup restoran' : 'Tutup · Buka restoran' }}
+                                {{ __('Status: :status', ['status' => $restaurant->is_open ? __('Buka · Tutup restoran') : __('Tutup · Buka restoran')]) }}
                             </button>
                         </form>
-                        <a href="{{ route('restaurants.show', $restaurant) }}" class="text-sm font-bold text-[#d96a34]">Lihat halaman resto →</a>
+                        <a href="{{ route('restaurants.show', $restaurant) }}" class="text-sm font-bold text-[#d96a34]">{{ __('Lihat halaman resto') }} →</a>
                     </div>
                 @else
                     <p class="mt-5 border-t border-[#eeeae1] pt-5 text-sm leading-6 text-[#657361]">
-                        Restoranmu belum tampil ke pembeli. Setelah disetujui, kamu bisa mengelola menu dan pesanan dari Seller Center.
+                        {{ __('Restoranmu belum tampil ke pembeli. Setelah disetujui, kamu bisa mengelola menu dan pesanan dari Seller Center.') }}
                     </p>
                 @endif
             </article>
         @empty
             <div class="mt-6 rounded-2xl border border-dashed border-[#d8ded5] bg-white p-8 text-center">
-                <p class="font-bold text-[#263b2c]">Belum ada restoran pada akun ini.</p>
-                <a href="{{ route('register.restaurant') }}" class="mt-3 inline-flex font-bold text-[#d96a34]">Daftarkan restoran</a>
+                <p class="font-bold text-[#263b2c]">{{ __('Belum ada restoran pada akun ini.') }}</p>
+                <a href="{{ route('register.restaurant') }}" class="mt-3 inline-flex font-bold text-[#d96a34]">{{ __('Daftarkan restoran') }}</a>
             </div>
         @endforelse
     </section>
