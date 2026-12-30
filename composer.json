@@ -10,6 +10,7 @@
         "laravel/framework": "^13.17",
         "laravel/reverb": "^1.15",
         "laravel/tinker": "^3.0",
+        "minishlink/web-push": "^11.0.1",
         "pragmarx/google2fa-laravel": "*"
     },
     "require-dev": {
@@ -46,6 +47,17 @@
         "dev": [
             "Composer\\Config::disableProcessTimeout",
             "@php artisan dev"
+        ],
+        "queue:work": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan queue:work --tries=3 --timeout=90 --sleep=3 --max-time=3600"
+        ],
+        "queue:restart": [
+            "@php artisan queue:restart"
+        ],
+        "schedule:work": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan schedule:work"
         ],
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",

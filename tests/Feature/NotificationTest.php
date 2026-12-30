@@ -98,6 +98,47 @@ class NotificationTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_user_can_store_push_subscription(): void
+    {
+        $buyer = User::factory()->create(['role' => 'buyer']);
+        $endpoint = 'https://fcm.googleapis.com/fcm/send/test-subscription';
+
+        $this->actingAs($buyer)
+            ->postJson(route('notifications.push-subscriptions.store'), [
+                'endpoint' => $endpoint,
+                'keys' => [
+                    'p256dh' => 'public-key',
+                    'auth' => 'auth-token',
+                ],
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $this->assertDatabaseHas('push_subscriptions', [
+            'user_id' => $buyer->id,
+            'endpoint_hash' => hash('sha256', $endpoint),
+            'public_key' => 'public-key',
+            'auth_token' => 'auth-token',
+        ]);
+    }
+
+    public function test_order_notification_has_web_push_payload(): void
+    {
+        $notification = new OrderNotification(
+            'Pesanan siap diambil',
+            'Pesanan JAJ-PUSH siap diambil.',
+            '/orders/JAJ-PUSH',
+            'order_status',
+        );
+
+        $this->assertSame([
+            'title' => 'Pesanan siap diambil',
+            'body' => 'Pesanan JAJ-PUSH siap diambil.',
+            'url' => url('/orders/JAJ-PUSH'),
+            'type' => 'order_status',
+        ], $notification->toWebPush(User::factory()->make()));
+    }
+
     private function createOrder(User $buyer, Restaurant $restaurant, string $status, string $paymentStatus): Order
     {
         return Order::query()->create([

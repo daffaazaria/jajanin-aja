@@ -23,6 +23,7 @@ use App\Http\Controllers\OrderChatController;
 use App\Http\Controllers\OrderChatInboxController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentWebhookController;
+use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\ReorderController;
 use App\Http\Controllers\RestaurantController;
 use App\Http\Controllers\RestaurantFavoriteController;
@@ -114,6 +115,9 @@ Route::middleware('auth')->prefix('notifications')->name('notifications.')->grou
     Route::get('/unread-count', [NotificationController::class, 'unreadCount'])->name('unread-count');
     Route::get('/preferences', [NotificationController::class, 'preferences'])->name('preferences');
     Route::patch('/preferences', [NotificationController::class, 'updatePreferences'])->name('preferences.update');
+    Route::get('/vapid-public-key', [PushSubscriptionController::class, 'publicKey'])->name('vapid-public-key');
+    Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store'])->name('push-subscriptions.store');
+    Route::delete('/push-subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push-subscriptions.destroy');
 });
 
 Route::middleware(['auth', 'role:seller', 'verified', 'two-factor-enabled', 'two-factor-authenticated'])->prefix('seller')->name('seller.')->group(function (): void {

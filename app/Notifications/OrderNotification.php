@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Channels\WebPushChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -32,6 +33,10 @@ class OrderNotification extends Notification implements ShouldQueue
         if ($emailEnabled && $emailForType) {
             $channels[] = 'mail';
         }
+        if (($preference?->browser_enabled ?? true)
+            && $notifiable->pushSubscriptions()->exists()) {
+            $channels[] = WebPushChannel::class;
+        }
 
         return $channels;
     }
@@ -57,5 +62,15 @@ class OrderNotification extends Notification implements ShouldQueue
             ->subject($this->title)
             ->line($this->message)
             ->action(__('Buka detail'), url($this->url));
+    }
+
+    public function toWebPush(object $notifiable): array
+    {
+        return [
+            'title' => $this->title,
+            'body' => $this->message,
+            'url' => url($this->url),
+            'type' => $this->type,
+        ];
     }
 }

@@ -17,9 +17,38 @@ if (mobileMenuButton && mobileMenu) {
 
 if (browserNotificationButton) {
     browserNotificationButton.addEventListener('click', async () => {
-        if ('Notification' in window) {
-            await Notification.requestPermission();
+        if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+            return;
         }
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') return;
+        const registration = await navigator.serviceWorker.ready;
+        const keyResponse = await fetch('/notifications/vapid-public-key', {
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        });
+        const { publicKey } = await keyResponse.json();
+        if (!publicKey) return;
+        const urlBase64ToUint8Array = (base64String) => {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+            const raw = window.atob(base64);
+            return Uint8Array.from([...raw].map((char) => char.charCodeAt(0)));
+        };
+        const subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey),
+        });
+        await fetch('/notifications/push-subscriptions', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+            },
+            body: JSON.stringify(subscription.toJSON()),
+            credentials: 'same-origin',
+        });
     });
 }
 
