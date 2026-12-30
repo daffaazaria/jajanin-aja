@@ -46,6 +46,8 @@
             </form>
 
             <p class="mt-6 text-center text-sm text-[#788278]">
+                <a href="{{ route('password.request') }}" class="font-bold text-[#d96a34] hover:underline">{{ __('Lupa kata sandi?') }}</a>
+                <span class="mx-2">·</span>
                 {{ __('Belum punya akun?') }}
                 <a href="{{ route('register') }}" class="font-bold text-[#d96a34] hover:underline">{{ __('Daftar') }}</a>
             </p>

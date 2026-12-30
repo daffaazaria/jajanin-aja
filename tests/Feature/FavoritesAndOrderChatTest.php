@@ -64,6 +64,55 @@ class FavoritesAndOrderChatTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_buyer_can_save_remove_and_view_a_restaurant_favorite(): void
+    {
+        $buyer = User::factory()->create(['role' => 'buyer']);
+        $restaurant = Restaurant::factory()->create([
+            'name' => 'Warung Favorit',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($buyer)
+            ->post(route('restaurant-favorites.store', $restaurant))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('restaurant_favorites', [
+            'user_id' => $buyer->id,
+            'restaurant_id' => $restaurant->id,
+        ]);
+
+        $this->get(route('restaurants.show', $restaurant))
+            ->assertOk()
+            ->assertSee('♥ Restoran tersimpan · Hapus favorit');
+
+        $this->get(route('restaurant-favorites.index'))
+            ->assertOk()
+            ->assertSee('Warung Favorit');
+
+        $this->delete(route('restaurant-favorites.destroy', $restaurant))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('restaurant_favorites', [
+            'user_id' => $buyer->id,
+            'restaurant_id' => $restaurant->id,
+        ]);
+    }
+
+    public function test_restaurant_favorite_requires_buyer_role_and_active_restaurant(): void
+    {
+        $seller = User::factory()->create(['role' => 'seller']);
+        $restaurant = Restaurant::factory()->create(['is_active' => false]);
+
+        $this->actingAs($seller)
+            ->post(route('restaurant-favorites.store', $restaurant))
+            ->assertForbidden();
+
+        $buyer = User::factory()->create(['role' => 'buyer']);
+        $this->actingAs($buyer)
+            ->post(route('restaurant-favorites.store', $restaurant))
+            ->assertNotFound();
+    }
+
     public function test_buyer_and_restaurant_owner_can_chat_about_an_existing_order_only(): void
     {
         $owner = User::factory()->create(['role' => 'seller']);

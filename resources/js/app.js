@@ -1,4 +1,54 @@
 const chatMessages = document.querySelector('[data-chat-messages]');
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+const nearMeButton = document.querySelector('[data-near-me]');
+const browserNotificationButton = document.querySelector('[data-browser-notification]');
+const mobileMenuButton = document.querySelector('[data-mobile-menu-button]');
+const mobileMenu = document.querySelector('[data-mobile-menu]');
+
+if (mobileMenuButton && mobileMenu) {
+    mobileMenuButton.addEventListener('click', () => {
+        const isOpen = mobileMenuButton.getAttribute('aria-expanded') === 'true';
+        mobileMenuButton.setAttribute('aria-expanded', String(!isOpen));
+        mobileMenu.classList.toggle('hidden', isOpen);
+    });
+}
+
+if (browserNotificationButton) {
+    browserNotificationButton.addEventListener('click', async () => {
+        if ('Notification' in window) {
+            await Notification.requestPermission();
+        }
+    });
+}
+
+if ('Notification' in window && Notification.permission === 'granted') {
+    let lastUnreadCount = Number(document.querySelector('[data-unread-count]')?.dataset.unreadCount ?? 0);
+    setInterval(async () => {
+        const response = await fetch('/notifications/unread-count', { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).catch(() => null);
+        if (!response?.ok) return;
+        const data = await response.json();
+        if (data.count > lastUnreadCount) {
+            new Notification('Jajanin Aja', { body: 'Ada notifikasi baru.' });
+        }
+        lastUnreadCount = data.count;
+    }, 15000);
+}
+
+if (nearMeButton) {
+    nearMeButton.addEventListener('click', () => {
+        if (!navigator.geolocation) {
+            return;
+        }
+
+        navigator.geolocation.getCurrentPosition((position) => {
+            document.querySelector('[data-location-lat]').value = String(position.coords.latitude);
+            document.querySelector('[data-location-lng]').value = String(position.coords.longitude);
+            nearMeButton.closest('form').submit();
+        });
+    });
+}
 
 if (chatMessages) {
     const chatStatus = document.querySelector('[data-chat-status]');
@@ -7,6 +57,108 @@ if (chatMessages) {
     let lastMessageId = Number(chatMessages.dataset.lastMessageId);
     let isFetchingMessages = false;
     let connectionErrorIsVisible = false;
+    const typingUrl = chatMessages.dataset.typingUrl;
+    const typingStatusUrl = chatMessages.dataset.typingStatusUrl;
+    const bodyInput = document.querySelector('#body');
+    const replyInput = document.querySelector('input[name="reply_to_message_id"]');
+    const editDialog = document.querySelector('#edit-message-dialog');
+    const editForm = document.querySelector('[data-edit-form]');
+    const editTextarea = editForm?.querySelector('textarea[name="body"]');
+    let typingTimer;
+    const orderNumber = chatMessages.dataset.orderNumber;
+
+    const appendMessage = (message) => {
+        const messageId = Number(message.id);
+        if (messageId <= lastMessageId) {
+            return;
+        }
+
+        const fragment = messageTemplate.content.cloneNode(true);
+        const row = fragment.querySelector('[data-chat-message-row]');
+        const bubble = fragment.querySelector('[data-chat-message-bubble]');
+        const metadata = fragment.querySelector('[data-chat-message-meta]');
+        const body = fragment.querySelector('[data-chat-message-body]');
+        const isOwnMessage = Number(message.sender_id) === currentUserId;
+
+        row.classList.add(isOwnMessage ? 'justify-end' : 'justify-start');
+        bubble.classList.add(...(
+            isOwnMessage
+                ? ['bg-[#263b2c]', 'text-white']
+                : ['border', 'border-[#eeeae1]', 'bg-white', 'text-[#26332b]']
+        ));
+        metadata.classList.add(...(isOwnMessage ? ['text-white/70'] : ['text-[#849085]']));
+        metadata.textContent = `${message.sender_name} · ${message.created_at}`;
+        body.textContent = message.deleted_at ? 'Pesan telah dihapus.' : (message.body ?? '');
+        if (message.reply_to) {
+            const reply = document.createElement('p');
+            reply.className = 'mb-2 truncate rounded-lg bg-black/5 px-3 py-2 text-xs';
+            reply.textContent = `${message.reply_to.sender_name}: ${message.reply_to.body ?? ''}`;
+            body.before(reply);
+        }
+        if (message.attachment_url) {
+            const image = document.createElement('img');
+            image.src = message.attachment_url;
+            image.alt = message.attachment_name ?? '';
+            image.className = 'mb-2 max-h-72 rounded-xl object-cover';
+            body.before(image);
+        }
+        if (message.read && isOwnMessage) {
+            metadata.textContent += ' · Dibaca';
+        }
+
+        chatMessages.querySelector('[data-chat-empty]')?.remove();
+        chatMessages.append(fragment);
+        lastMessageId = messageId;
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    };
+
+    window.Echo?.private(`order.${orderNumber}`).listen('.chat.message.sent', (event) => {
+        appendMessage(event.message);
+    });
+
+    const sendTyping = async (typing) => {
+        if (!typingUrl) return;
+        await fetch(typingUrl, {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+            },
+            body: JSON.stringify({ typing }),
+            credentials: 'same-origin',
+        }).catch(() => {});
+    };
+
+    bodyInput?.addEventListener('input', () => {
+        sendTyping(true);
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(() => sendTyping(false), 2500);
+    });
+
+    document.querySelectorAll('[data-reply-message]').forEach((button) => {
+        button.addEventListener('click', () => {
+            replyInput.value = button.dataset.replyMessage;
+            bodyInput?.focus();
+        });
+    });
+
+    document.querySelectorAll('[data-edit-message]').forEach((button) => {
+        button.addEventListener('click', () => {
+            editForm.action = chatMessages.dataset.editUrl.replace('__MESSAGE__', button.dataset.editMessage);
+            editTextarea.value = button.dataset.editBody;
+            editDialog.showModal();
+        });
+    });
+    document.querySelector('[data-edit-close]')?.addEventListener('click', () => editDialog.close());
+
+    setInterval(async () => {
+        if (!typingStatusUrl) return;
+        const response = await fetch(typingStatusUrl, { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).catch(() => null);
+        if (!response?.ok) return;
+        const status = await response.json();
+        chatStatus.textContent = status.typing ? `${status.name} sedang mengetik...` : chatMessages.dataset.statusRestored;
+    }, 3000);
 
     const loadNewMessages = async () => {
         if (isFetchingMessages || document.hidden) {
@@ -31,28 +183,7 @@ if (chatMessages) {
             const { messages } = await response.json();
 
             for (const message of messages) {
-                const fragment = messageTemplate.content.cloneNode(true);
-                const row = fragment.querySelector('[data-chat-message-row]');
-                const bubble = fragment.querySelector('[data-chat-message-bubble]');
-                const metadata = fragment.querySelector('[data-chat-message-meta]');
-                const body = fragment.querySelector('[data-chat-message-body]');
-                const isOwnMessage = Number(message.sender_id) === currentUserId;
-
-                row.classList.add(isOwnMessage ? 'justify-end' : 'justify-start');
-                bubble.classList.add(...(
-                    isOwnMessage
-                        ? ['bg-[#263b2c]', 'text-white']
-                        : ['border', 'border-[#eeeae1]', 'bg-white', 'text-[#26332b]']
-                ));
-                metadata.classList.add(...(
-                    isOwnMessage ? ['text-white/70'] : ['text-[#849085]']
-                ));
-                metadata.textContent = `${message.sender_name} · ${message.created_at}`;
-                body.textContent = message.body;
-
-                chatMessages.querySelector('[data-chat-empty]')?.remove();
-                chatMessages.append(fragment);
-                lastMessageId = Number(message.id);
+                appendMessage(message);
             }
 
             if (messages.length > 0) {
@@ -78,3 +209,11 @@ if (chatMessages) {
     loadNewMessages();
     window.setInterval(loadNewMessages, 3000);
 }
+
+/**
+ * Echo exposes an expressive API for subscribing to channels and listening
+ * for events that are broadcast by Laravel. Echo and event broadcasting
+ * allow your team to quickly build robust real-time web applications.
+ */
+
+import './echo';

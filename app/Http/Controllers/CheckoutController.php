@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\CartItem;
+use App\Models\Coupon;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\PickupSlot;
 use App\Models\Restaurant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,12 +30,20 @@ class CheckoutController extends Controller
         }
 
         $subtotalCents = $cart->items->sum(
-            fn (CartItem $item): int => (int) round((float) $item->menuItem->price * 100) * $item->quantity,
+            fn (CartItem $item): int => ((int) round((float) $item->menuItem->price * 100)
+                + collect($item->options ?? [])
+                    ->sum(fn (array $option): int => (int) round((float) $option['price_adjustment'] * 100))) * $item->quantity,
         );
 
         return view('checkout.show', [
             'cart' => $cart,
             'subtotal' => number_format($subtotalCents / 100, 2, '.', ''),
+            'pickupSlots' => $cart->restaurant->pickupSlots()
+                ->where('date', '>=', today())
+                ->whereColumn('booked_count', '<', 'capacity')
+                ->orderBy('date')
+                ->orderBy('start_time')
+                ->get(),
         ]);
     }
 
@@ -41,10 +51,12 @@ class CheckoutController extends Controller
     {
         $validated = $request->validate([
             'notes' => ['nullable', 'string', 'max:500'],
+            'coupon_code' => ['nullable', 'string', 'max:32'],
+            'pickup_slot_id' => ['nullable', 'integer', 'exists:pickup_slots,id'],
         ]);
         $notes = trim($validated['notes'] ?? '');
 
-        $order = DB::transaction(function () use ($request, $notes): Order {
+        $order = DB::transaction(function () use ($request, $notes, $validated): Order {
             $user = $request->user();
             $user->newQuery()
                 ->whereKey($user->getKey())
@@ -70,6 +82,20 @@ class CheckoutController extends Controller
             $restaurant = Restaurant::query()
                 ->lockForUpdate()
                 ->findOrFail($cart->restaurant_id);
+            $pickupSlot = null;
+            if (! empty($validated['pickup_slot_id'])) {
+                $pickupSlot = PickupSlot::query()
+                    ->whereKey($validated['pickup_slot_id'])
+                    ->where('restaurant_id', $restaurant->id)
+                    ->where('date', '>=', today())
+                    ->lockForUpdate()
+                    ->first();
+                if (! $pickupSlot || $pickupSlot->booked_count >= $pickupSlot->capacity) {
+                    throw ValidationException::withMessages([
+                        'pickup_slot_id' => __('Slot pickup tidak tersedia.'),
+                    ]);
+                }
+            }
 
             if (! $restaurant->is_active || ! $restaurant->is_open) {
                 throw ValidationException::withMessages([
@@ -93,13 +119,16 @@ class CheckoutController extends Controller
                     ! $menuItem
                     || (int) $menuItem->restaurant_id !== (int) $restaurant->id
                     || ! $menuItem->is_available
+                    || ($menuItem->stock !== null && $menuItem->stock < $cartItem->quantity)
                 ) {
                     throw ValidationException::withMessages([
                         'cart' => __('Ada menu yang sudah tidak tersedia. Keranjangmu belum diubah.'),
                     ]);
                 }
 
-                $unitPriceCents = (int) round((float) $menuItem->price * 100);
+                $optionAdjustmentCents = collect($cartItem->options ?? [])
+                    ->sum(fn (array $option): int => (int) round((float) $option['price_adjustment'] * 100));
+                $unitPriceCents = (int) round((float) $menuItem->price * 100) + $optionAdjustmentCents;
                 $lineTotalCents = $unitPriceCents * $cartItem->quantity;
                 $totalCents += $lineTotalCents;
 
@@ -109,9 +138,41 @@ class CheckoutController extends Controller
                     'unit_price' => number_format($unitPriceCents / 100, 2, '.', ''),
                     'quantity' => $cartItem->quantity,
                     'line_total' => number_format($lineTotalCents / 100, 2, '.', ''),
+                    'options' => $cartItem->options ?? [],
                 ];
             }
 
+            $total = number_format($totalCents / 100, 2, '.', '');
+            $discountCents = 0;
+            $couponCode = null;
+            $coupon = null;
+            if (! empty($validated['coupon_code'])) {
+                $couponCode = strtoupper(trim($validated['coupon_code']));
+                $coupon = Coupon::query()
+                    ->where('code', $couponCode)
+                    ->where('is_active', true)
+                    ->lockForUpdate()
+                    ->first();
+                if (! $coupon
+                    || ($coupon->restaurant_id && (int) $coupon->restaurant_id !== (int) $restaurant->id)
+                    || ($coupon->starts_at && now()->lt($coupon->starts_at))
+                    || ($coupon->expires_at && now()->gt($coupon->expires_at))
+                    || (float) $coupon->min_purchase > $totalCents / 100
+                    || ($coupon->usage_limit !== null && $coupon->usages()->count() >= $coupon->usage_limit)
+                    || ($coupon->per_user_limit !== null && $coupon->usages()->where('user_id', $user->id)->count() >= $coupon->per_user_limit)) {
+                    throw ValidationException::withMessages([
+                        'coupon_code' => __('Kode promo tidak valid atau sudah tidak dapat digunakan.'),
+                    ]);
+                }
+                $discountCents = $coupon->type === 'percent'
+                    ? (int) round($totalCents * (float) $coupon->value / 100)
+                    : (int) round((float) $coupon->value * 100);
+                if ($coupon->max_discount !== null) {
+                    $discountCents = min($discountCents, (int) round((float) $coupon->max_discount * 100));
+                }
+                $discountCents = min($discountCents, $totalCents);
+            }
+            $totalCents -= $discountCents;
             $total = number_format($totalCents / 100, 2, '.', '');
 
             $order = Order::query()->create([
@@ -121,6 +182,9 @@ class CheckoutController extends Controller
                 'buyer_name' => $user->name,
                 'buyer_email' => $user->email,
                 'notes' => $notes !== '' ? $notes : null,
+                'coupon_code' => $couponCode,
+                'discount' => number_format($discountCents / 100, 2, '.', ''),
+                'pickup_slot_id' => $pickupSlot?->id,
                 'status' => 'awaiting_payment',
                 'payment_status' => 'pending',
                 'subtotal' => $total,
@@ -128,6 +192,23 @@ class CheckoutController extends Controller
             ]);
 
             $order->items()->createMany($orderItems);
+            if ($pickupSlot) {
+                $pickupSlot->increment('booked_count');
+            }
+            if ($coupon) {
+                $order->couponUsage()->create([
+                    'coupon_id' => $coupon->id,
+                    'user_id' => $user->id,
+                    'discount_amount' => number_format($discountCents / 100, 2, '.', ''),
+                    'status' => 'pending',
+                ]);
+            }
+            foreach ($cartItems as $cartItem) {
+                $menuItem = $menuItems->get($cartItem->menu_item_id);
+                if ($menuItem->stock !== null) {
+                    $menuItem->decrement('stock', $cartItem->quantity);
+                }
+            }
             $cart->delete();
 
             return $order;

@@ -54,6 +54,24 @@
                     @enderror
                     <p class="mt-1 text-xs text-[#788278]">{{ __('Maksimal 500 karakter.') }}</p>
                 </div>
+                @if ($pickupSlots->isNotEmpty())
+                    <div class="mt-6 border-t border-[#eeeae1] pt-5">
+                        <label for="pickup_slot_id" class="text-sm font-bold text-[#263b2c]">{{ __('Slot pickup') }}</label>
+                        <select id="pickup_slot_id" name="pickup_slot_id" class="mt-2 w-full rounded-xl border-[#ddd9cf] px-4 py-3 text-sm">
+                            <option value="">{{ __('Tanpa slot') }}</option>
+                            @foreach ($pickupSlots as $slot)
+                                <option value="{{ $slot->id }}" @selected(old('pickup_slot_id') == $slot->id)>
+                                    {{ $slot->date->format('d M Y') }} · {{ substr($slot->start_time, 0, 5) }}-{{ substr($slot->end_time, 0, 5) }} ({{ $slot->capacity - $slot->booked_count }} {{ __('tersisa') }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+                <div class="mt-6 border-t border-[#eeeae1] pt-5">
+                    <label for="coupon_code" class="text-sm font-bold text-[#263b2c]">{{ __('Kode promo') }}</label>
+                    <input id="coupon_code" type="text" name="coupon_code" value="{{ old('coupon_code') }}" maxlength="32" placeholder="{{ __('Masukkan kode promo') }}" class="mt-2 w-full rounded-xl border-[#ddd9cf] px-4 py-3 text-sm uppercase">
+                    @error('coupon_code')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+                </div>
             </section>
 
             <aside class="h-fit rounded-2xl border border-[#eeeae1] bg-white p-5 sm:p-6">

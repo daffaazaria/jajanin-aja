@@ -11,12 +11,15 @@ class CartItem extends Model
         'cart_id',
         'menu_item_id',
         'quantity',
+        'options',
+        'option_signature',
     ];
 
     protected function casts(): array
     {
         return [
             'quantity' => 'integer',
+            'options' => 'array',
         ];
     }
 

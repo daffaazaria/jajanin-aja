@@ -13,6 +13,7 @@ class OrderItem extends Model
         'unit_price',
         'quantity',
         'line_total',
+        'options',
     ];
 
     protected function casts(): array
@@ -21,6 +22,7 @@ class OrderItem extends Model
             'unit_price' => 'decimal:2',
             'quantity' => 'integer',
             'line_total' => 'decimal:2',
+            'options' => 'array',
         ];
     }
 

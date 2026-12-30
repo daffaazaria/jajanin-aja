@@ -23,16 +23,16 @@ class SellerCenterTest extends TestCase
             'is_open' => false,
         ]);
 
-        $this->actingAs($admin)
+        $this->actingAsWithTwoFactor($admin)
             ->get(route('admin.restaurants.index'))
             ->assertOk()
             ->assertSee($restaurant->name);
 
-        $this->actingAs($seller)
+        $this->actingAsWithTwoFactor($seller)
             ->get(route('seller.menu-items.index'))
             ->assertRedirect(route('seller.dashboard'));
 
-        $this->actingAs($admin)
+        $this->actingAsWithTwoFactor($admin)
             ->patch(route('admin.restaurants.update', $restaurant))
             ->assertRedirect(route('admin.restaurants.index'));
 
@@ -42,7 +42,7 @@ class SellerCenterTest extends TestCase
             'is_open' => false,
         ]);
 
-        $this->actingAs($seller)
+        $this->actingAsWithTwoFactor($seller)
             ->get(route('seller.menu-items.index'))
             ->assertOk();
     }
@@ -56,7 +56,7 @@ class SellerCenterTest extends TestCase
         $category = Category::factory()->create();
         $otherMenuItem = MenuItem::factory()->for($otherRestaurant)->create();
 
-        $this->actingAs($seller)
+        $this->actingAsWithTwoFactor($seller)
             ->post(route('seller.menu-items.store'), [
                 'restaurant_id' => $restaurant->id,
                 'category_id' => $category->id,
@@ -100,7 +100,7 @@ class SellerCenterTest extends TestCase
             'total' => 10000,
         ]);
 
-        $this->actingAs($seller)
+        $this->actingAsWithTwoFactor($seller)
             ->patch(route('seller.orders.update', $order), ['status' => 'completed'])
             ->assertSessionHasErrors('status');
 
@@ -122,7 +122,7 @@ class SellerCenterTest extends TestCase
         ]);
         $otherRestaurant = Restaurant::factory()->for($otherSeller, 'owner')->create(['is_active' => true]);
 
-        $this->actingAs($seller)
+        $this->actingAsWithTwoFactor($seller)
             ->patch(route('seller.restaurants.availability', $restaurant), ['is_open' => '1'])
             ->assertRedirect(route('seller.dashboard'));
 
@@ -138,5 +138,15 @@ class SellerCenterTest extends TestCase
             'id' => $otherRestaurant->id,
             'is_open' => true,
         ]);
+    }
+
+    private function actingAsWithTwoFactor(User $user): static
+    {
+        $user->forceFill([
+            'google2fa_secret' => 'JBSWY3DPEHPK3PXP',
+            'two_factor_confirmed_at' => now(),
+        ])->save();
+
+        return $this->actingAs($user)->withSession(['two_factor_passed' => true]);
     }
 }

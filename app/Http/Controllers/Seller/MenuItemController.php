@@ -9,8 +9,10 @@ use App\Models\Restaurant;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MenuItemController extends Controller
 {
@@ -60,9 +62,16 @@ class MenuItemController extends Controller
             'description' => ['nullable', 'string', 'max:1000'],
             'price' => ['required', 'numeric', 'min:1', 'max:99999999.99'],
             'is_available' => ['sometimes', 'boolean'],
+            'stock' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ]);
 
         $validated['is_available'] = $request->boolean('is_available');
+        $validated['stock'] = $validated['stock'] ?? null;
+        if ($request->hasFile('image')) {
+            $validated['image_path'] = $request->file('image')->store('menu-images', 'public');
+        }
+        unset($validated['image']);
         MenuItem::query()->create($validated);
 
         return to_route('seller.menu-items.index')->with('status', __('Menu berhasil ditambahkan.'));
@@ -88,9 +97,19 @@ class MenuItemController extends Controller
             'description' => ['nullable', 'string', 'max:1000'],
             'price' => ['required', 'numeric', 'min:1', 'max:99999999.99'],
             'is_available' => ['sometimes', 'boolean'],
+            'stock' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ]);
 
         $validated['is_available'] = $request->boolean('is_available');
+        $validated['stock'] = $validated['stock'] ?? null;
+        if ($request->hasFile('image')) {
+            if ($menuItem->image_path) {
+                Storage::disk('public')->delete($menuItem->image_path);
+            }
+            $validated['image_path'] = $request->file('image')->store('menu-images', 'public');
+        }
+        unset($validated['image']);
         $menuItem->update($validated);
 
         return to_route('seller.menu-items.index')->with('status', __('Menu berhasil diperbarui.'));
@@ -101,6 +120,98 @@ class MenuItemController extends Controller
         $this->ownedActiveMenuItem($request, $menuItem)->delete();
 
         return to_route('seller.menu-items.index')->with('status', __('Menu berhasil dihapus.'));
+    }
+
+    public function bulk(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'menu_item_ids' => ['required', 'array', 'min:1'],
+            'menu_item_ids.*' => ['integer'],
+            'action' => ['required', Rule::in(['available', 'unavailable', 'unlimited_stock'])],
+            'stock' => ['nullable', 'integer', 'min:0', 'max:100000'],
+        ]);
+        $ownedIds = MenuItem::query()
+            ->whereIn('id', $validated['menu_item_ids'])
+            ->whereHas('restaurant', fn ($query) => $query
+                ->whereBelongsTo($request->user(), 'owner')
+                ->where('is_active', true))
+            ->pluck('id');
+
+        if ($validated['action'] === 'available') {
+            MenuItem::query()->whereIn('id', $ownedIds)->update(['is_available' => true]);
+        } elseif ($validated['action'] === 'unavailable') {
+            MenuItem::query()->whereIn('id', $ownedIds)->update(['is_available' => false]);
+        } else {
+            MenuItem::query()->whereIn('id', $ownedIds)->update(['stock' => null]);
+        }
+
+        return back()->with('status', __('Bulk menu berhasil diperbarui.'));
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $menuItems = MenuItem::query()
+            ->whereHas('restaurant', fn ($query) => $query
+                ->whereBelongsTo($request->user(), 'owner')
+                ->where('is_active', true))
+            ->with(['restaurant', 'category'])
+            ->orderBy('restaurant_id')
+            ->orderBy('name')
+            ->get();
+
+        return response()->streamDownload(function () use ($menuItems): void {
+            $handle = fopen('php://output', 'wb');
+            fputcsv($handle, ['restaurant_id', 'name', 'description', 'price', 'category_id', 'is_available', 'stock']);
+            foreach ($menuItems as $menuItem) {
+                fputcsv($handle, [
+                    $menuItem->restaurant_id,
+                    $menuItem->name,
+                    $menuItem->description,
+                    $menuItem->price,
+                    $menuItem->category_id,
+                    $menuItem->is_available ? 1 : 0,
+                    $menuItem->stock,
+                ]);
+            }
+            fclose($handle);
+        }, 'menu-export.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    public function import(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'csv' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
+        ]);
+        $handle = fopen($validated['csv']->getRealPath(), 'rb');
+        if (! $handle) {
+            abort(422, __('CSV tidak dapat dibaca.'));
+        }
+        $header = fgetcsv($handle);
+        $ownedRestaurantIds = $request->user()->restaurants()->where('is_active', true)->pluck('id')->all();
+        $imported = 0;
+        while (($row = fgetcsv($handle)) !== false) {
+            if (count($row) < 7) {
+                continue;
+            }
+            [$restaurantId, $name, $description, $price, $categoryId, $isAvailable, $stock] = $row;
+            if (! in_array((int) $restaurantId, $ownedRestaurantIds, true) || trim($name) === '') {
+                continue;
+            }
+            MenuItem::query()->updateOrCreate(
+                ['restaurant_id' => (int) $restaurantId, 'name' => trim($name)],
+                [
+                    'description' => trim($description) !== '' ? trim($description) : null,
+                    'price' => (float) $price,
+                    'category_id' => $categoryId !== '' ? (int) $categoryId : null,
+                    'is_available' => (int) $isAvailable === 1,
+                    'stock' => $stock !== '' ? (int) $stock : null,
+                ],
+            );
+            $imported++;
+        }
+        fclose($handle);
+
+        return back()->with('status', __('Import selesai: :count menu diproses.', ['count' => $imported]));
     }
 
     /**

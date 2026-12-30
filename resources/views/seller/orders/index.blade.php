@@ -50,10 +50,16 @@
                             @if ($order->payment_status !== 'paid')
                                 <span class="rounded-lg bg-amber-50 px-4 py-2 text-sm font-bold text-amber-800">{{ __('Menunggu pembayaran') }}</span>
                             @elseif ($order->status === 'processing')
+                                <form method="POST" action="{{ route('seller.orders.reject', $order) }}" class="flex gap-2">
+                                    @csrf
+                                    <input type="text" name="reason" required maxlength="500" placeholder="{{ __('Alasan tolak') }}" class="rounded-lg border-[#ddd9cf] px-3 py-2 text-sm">
+                                    <button class="rounded-lg border border-red-300 px-4 py-2 text-sm font-bold text-red-700">{{ __('Tolak pesanan') }}</button>
+                                </form>
                                 <form method="POST" action="{{ route('seller.orders.update', $order) }}">
                                     @csrf
                                     @method('PATCH')
                                     <input type="hidden" name="status" value="preparing">
+                                    <input type="datetime-local" name="estimated_pickup_at" class="rounded-lg border-[#ddd9cf] px-3 py-2 text-sm">
                                     <button class="rounded-lg bg-[#263b2c] px-4 py-2 text-sm font-bold text-white">{{ __('Mulai siapkan') }}</button>
                                 </form>
                             @elseif ($order->status === 'preparing')
@@ -61,6 +67,7 @@
                                     @csrf
                                     @method('PATCH')
                                     <input type="hidden" name="status" value="ready_for_pickup">
+                                    <input type="datetime-local" name="estimated_pickup_at" value="{{ $order->estimated_pickup_at?->format('Y-m-d\\TH:i') }}" class="rounded-lg border-[#ddd9cf] px-3 py-2 text-sm">
                                     <button class="rounded-lg bg-[#263b2c] px-4 py-2 text-sm font-bold text-white">{{ __('Siap diambil') }}</button>
                                 </form>
                             @elseif ($order->status === 'ready_for_pickup')

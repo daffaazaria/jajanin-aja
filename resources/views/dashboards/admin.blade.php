@@ -10,5 +10,18 @@
         <a href="{{ route('admin.restaurants.index') }}" class="mt-6 inline-flex rounded-xl bg-[#263b2c] px-5 py-3 font-bold text-white">
             {{ __('Review pendaftaran restoran') }}
         </a>
+        <div class="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="rounded-2xl border border-[#eeeae1] bg-white p-5"><p class="text-xs font-bold text-[#849085]">{{ __('Pengguna') }}</p><p class="mt-2 text-2xl font-black">{{ $kpi['users'] }}</p></div>
+            <div class="rounded-2xl border border-[#eeeae1] bg-white p-5"><p class="text-xs font-bold text-[#849085]">{{ __('Restoran aktif') }}</p><p class="mt-2 text-2xl font-black">{{ $kpi['active_restaurants'] }}</p></div>
+            <div class="rounded-2xl border border-[#eeeae1] bg-white p-5"><p class="text-xs font-bold text-[#849085]">{{ __('Pesanan dibayar') }}</p><p class="mt-2 text-2xl font-black">{{ $kpi['paid_orders'] }}</p></div>
+            <div class="rounded-2xl border border-[#eeeae1] bg-white p-5"><p class="text-xs font-bold text-[#849085]">{{ __('Pendapatan') }}</p><p class="mt-2 text-2xl font-black">Rp{{ number_format($kpi['revenue'], 0, ',', '.') }}</p></div>
+        </div>
+        <div class="mt-6 flex flex-wrap gap-3">
+            <a href="{{ route('admin.users.index') }}" class="rounded-xl border px-4 py-3 text-sm font-bold">{{ __('User management') }}</a>
+            <a href="{{ route('admin.restaurants.management') }}" class="rounded-xl border px-4 py-3 text-sm font-bold">{{ __('Kelola restoran') }}</a>
+            <a href="{{ route('admin.categories.index') }}" class="rounded-xl border px-4 py-3 text-sm font-bold">{{ __('Kategori') }}</a>
+            <a href="{{ route('admin.reviews.index') }}" class="rounded-xl border px-4 py-3 text-sm font-bold">{{ __('Moderasi ulasan') }}</a>
+            <a href="{{ route('admin.refunds.index') }}" class="rounded-xl border px-4 py-3 text-sm font-bold">{{ __('Refund') }}</a>
+        </div>
     </section>
 @endsection

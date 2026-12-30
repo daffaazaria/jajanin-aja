@@ -1,7 +1,10 @@
 <?php
 
 use App\Http\Middleware\EnsureBuyerRole;
+use App\Http\Middleware\EnsureTwoFactorAuthenticated;
+use App\Http\Middleware\EnsureTwoFactorEnabled;
 use App\Http\Middleware\EnsureUserRole;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -12,14 +15,18 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
+        channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => EnsureUserRole::class,
             'buyer' => EnsureBuyerRole::class,
+            'two-factor-enabled' => EnsureTwoFactorEnabled::class,
+            'two-factor-authenticated' => EnsureTwoFactorAuthenticated::class,
         ]);
         $middleware->appendToGroup('web', SetLocale::class);
+        $middleware->appendToGroup('web', SecurityHeaders::class);
         $middleware->validateCsrfTokens(except: [
             'payments/midtrans/notification',
         ]);

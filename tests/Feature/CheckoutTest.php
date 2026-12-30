@@ -125,7 +125,12 @@ class CheckoutTest extends TestCase
             ->assertOk()
             ->assertSee('Tidak pedas, sambal dipisah');
 
+        $seller->forceFill([
+            'google2fa_secret' => 'JBSWY3DPEHPK3PXP',
+            'two_factor_confirmed_at' => now(),
+        ])->save();
         $this->actingAs($seller)
+            ->withSession(['two_factor_passed' => true])
             ->get(route('seller.orders.index'))
             ->assertOk()
             ->assertSee('Tidak pedas, sambal dipisah');

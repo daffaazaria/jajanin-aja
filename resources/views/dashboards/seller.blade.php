@@ -30,6 +30,17 @@
                     </span>
                 </div>
                 @if ($restaurant->is_active)
+                    @php($stats = $analytics[$restaurant->id])
+                    <div class="mt-5 grid gap-3 border-t border-[#eeeae1] pt-5 sm:grid-cols-2 lg:grid-cols-4">
+                        <div class="rounded-xl bg-[#f7f8f5] p-4"><p class="text-xs font-bold text-[#849085]">{{ __('Omzet hari ini') }}</p><p class="mt-2 text-lg font-black text-[#263b2c]">Rp{{ number_format($stats['today_revenue'], 0, ',', '.') }}</p></div>
+                        <div class="rounded-xl bg-[#f7f8f5] p-4"><p class="text-xs font-bold text-[#849085]">{{ __('Omzet bulan ini') }}</p><p class="mt-2 text-lg font-black text-[#263b2c]">Rp{{ number_format($stats['month_revenue'], 0, ',', '.') }}</p></div>
+                        <div class="rounded-xl bg-[#f7f8f5] p-4"><p class="text-xs font-bold text-[#849085]">{{ __('Rating') }}</p><p class="mt-2 text-lg font-black text-[#263b2c]">{{ $stats['average_rating'] ? number_format($stats['average_rating'], 1, ',', '.') : '-' }}</p></div>
+                        <div class="rounded-xl bg-[#f7f8f5] p-4"><p class="text-xs font-bold text-[#849085]">{{ __('Dibatalkan') }}</p><p class="mt-2 text-lg font-black text-[#263b2c]">{{ $stats['cancelled'] }}</p></div>
+                    </div>
+                    <p class="mt-3 text-sm text-[#788278]">
+                        {{ __('Menu terlaris') }}: <span class="font-bold text-[#405143]">{{ $stats['best_seller'] ?? '-' }}{{ $stats['best_seller_sold'] ? ' · '.$stats['best_seller_sold'].' sold' : '' }}</span>
+                        @if ($stats['processing_minutes']) · {{ __('Rata-rata proses') }} {{ $stats['processing_minutes'] }} {{ __('menit') }} @endif
+                    </p>
                     <div class="mt-5 grid gap-3 border-t border-[#eeeae1] pt-5 sm:grid-cols-3">
                         <p class="text-sm text-[#657361]">{{ __(':count menu tersedia', ['count' => $restaurant->available_menu_items_count]) }}</p>
                         <form method="POST" action="{{ route('seller.restaurants.availability', $restaurant) }}">
@@ -41,6 +52,13 @@
                             </button>
                         </form>
                         <a href="{{ route('restaurants.show', $restaurant) }}" class="text-sm font-bold text-[#d96a34]">{{ __('Lihat halaman resto') }} →</a>
+                        <a href="{{ route('seller.restaurants.hours', $restaurant) }}" class="text-sm font-bold text-[#405143]">{{ __('Jam operasional') }}</a>
+                        <a href="{{ route('seller.restaurants.pickup-slots', $restaurant) }}" class="text-sm font-bold text-[#405143]">{{ __('Slot pickup') }}</a>
+                        <form method="POST" action="{{ route('seller.restaurants.image', $restaurant) }}" enctype="multipart/form-data" class="flex gap-2">
+                            @csrf
+                            <input type="file" name="image" accept="image/jpeg,image/png,image/webp" required class="text-xs">
+                            <button type="submit" class="text-sm font-bold text-[#d96a34]">{{ __('Upload foto resto') }}</button>
+                        </form>
                     </div>
                 @else
                     <p class="mt-5 border-t border-[#eeeae1] pt-5 text-sm leading-6 text-[#657361]">

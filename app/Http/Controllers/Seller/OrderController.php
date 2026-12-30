@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Notifications\OrderNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -37,6 +38,7 @@ class OrderController extends Controller
 
         $validated = $request->validate([
             'status' => ['required', 'in:preparing,ready_for_pickup,completed'],
+            'estimated_pickup_at' => ['nullable', 'date', 'after:now'],
         ]);
 
         if ($order->payment_status !== 'paid') {
@@ -57,7 +59,30 @@ class OrderController extends Controller
             ]);
         }
 
-        $order->update(['status' => $validated['status']]);
+        $order->update([
+            'status' => $validated['status'],
+            'estimated_pickup_at' => $validated['estimated_pickup_at'] ?? $order->estimated_pickup_at,
+        ]);
+        $order->statusLogs()->create([
+            'changed_by' => $request->user()->id,
+            'status' => $validated['status'],
+            'notes' => $validated['estimated_pickup_at'] ?? null,
+        ]);
+
+        $statusTitle = match ($validated['status']) {
+            'preparing' => __('Pesanan sedang disiapkan'),
+            'ready_for_pickup' => __('Pesanan siap diambil'),
+            'completed' => __('Pesanan selesai'),
+        };
+        $order->user->notify(new OrderNotification(
+            (string) $statusTitle,
+            (string) __('Pesanan :order dari :restaurant diperbarui.', [
+                'order' => $order->order_number,
+                'restaurant' => $order->restaurant->name,
+            ]),
+            route('orders.show', $order->order_number),
+            'order_status',
+        ));
 
         return to_route('seller.orders.index')->with('status', __('Status pesanan diperbarui.'));
     }

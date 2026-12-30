@@ -43,8 +43,9 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+        $user->sendEmailVerificationNotification();
 
-        return redirect()->route('restaurants.index');
+        return redirect()->route('verification.notice');
     }
 
     public function storeSeller(Request $request): RedirectResponse
@@ -89,8 +90,9 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+        $user->sendEmailVerificationNotification();
 
-        return redirect()->route('seller.dashboard')
+        return redirect()->route('verification.notice')
             ->with('status', __('Pendaftaran restoran berhasil. Menunggu aktivasi admin.'));
     }
 }

@@ -11,6 +11,13 @@ class OrderMessage extends Model
         'order_id',
         'sender_id',
         'body',
+        'reply_to_message_id',
+        'attachment_path',
+        'attachment_name',
+        'attachment_mime',
+        'attachment_size',
+        'edited_at',
+        'deleted_at',
     ];
 
     public function order(): BelongsTo
@@ -21,5 +28,10 @@ class OrderMessage extends Model
     public function sender(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sender_id');
+    }
+
+    public function replyTo(): BelongsTo
+    {
+        return $this->belongsTo(OrderMessage::class, 'reply_to_message_id');
     }
 }

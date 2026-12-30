@@ -24,7 +24,7 @@ class OrderController extends Controller
     public function show(Request $request, Order $order): View
     {
         $order = $request->user()->orders()
-            ->with(['restaurant', 'items'])
+            ->with(['restaurant', 'items', 'review', 'statusLogs.changer', 'refundRequest'])
             ->whereKey($order->getKey())
             ->firstOrFail();
 

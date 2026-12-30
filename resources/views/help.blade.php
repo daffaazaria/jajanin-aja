@@ -1,0 +1,5 @@
+@extends('layouts.app')
+@section('title', __('Pusat bantuan'))
+@section('content')
+<section class="mx-auto max-w-3xl px-5 py-12 sm:px-8"><h1 class="text-3xl font-black text-[#263b2c]">{{ __('Pusat bantuan') }}</h1><div class="mt-7 grid gap-4"><details class="rounded-2xl border bg-white p-5"><summary class="cursor-pointer font-bold">{{ __('Bagaimana cara memesan?') }}</summary><p class="mt-3 text-sm leading-6 text-[#788278]">{{ __('Pilih restoran, tambah menu ke keranjang, checkout, lalu bayar melalui Midtrans.') }}</p></details><details class="rounded-2xl border bg-white p-5"><summary class="cursor-pointer font-bold">{{ __('Bagaimana cara mengambil pesanan?') }}</summary><p class="mt-3 text-sm leading-6 text-[#788278]">{{ __('Datang ke alamat restoran setelah status siap diambil atau sesuai estimasi pickup.') }}</p></details><details class="rounded-2xl border bg-white p-5"><summary class="cursor-pointer font-bold">{{ __('Bagaimana refund?') }}</summary><p class="mt-3 text-sm leading-6 text-[#788278]">{{ __('Batalkan pesanan sebelum diproses atau ajukan refund. Admin akan meninjau permintaan.') }}</p></details></div></section>
+@endsection

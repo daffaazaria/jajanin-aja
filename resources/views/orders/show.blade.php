@@ -44,6 +44,11 @@
                     {{ __('Lanjutkan pembayaran') }}
                 </a>
             @endif
+            @if ($order->estimated_pickup_at)
+                <div class="mt-4 rounded-xl bg-[#e7f2e4] px-4 py-3 text-sm font-bold text-[#456640]">
+                    {{ __('Estimasi siap/ambil: :time', ['time' => $order->estimated_pickup_at->format('d M Y, H:i')]) }}
+                </div>
+            @endif
 
             <div class="mt-7 border-b border-[#eeeae1] pb-5">
                 <h2 class="font-black text-[#263b2c]">{{ $order->restaurant->name }}</h2>
@@ -82,6 +87,65 @@
             <a href="{{ route('orders.chat', $order->order_number) }}" class="mt-6 inline-flex rounded-xl border border-[#ddd9cf] px-5 py-3 text-sm font-bold text-[#405143]">
                 {{ __('Chat dengan pemilik resto') }}
             </a>
+            @if ($order->status === 'completed')
+                <form method="POST" action="{{ route('orders.reorder', $order->order_number) }}" class="mt-3">
+                    @csrf
+                    <button type="submit" class="rounded-xl bg-[#e77a42] px-5 py-3 text-sm font-bold text-white">{{ __('Pesan lagi') }}</button>
+                </form>
+            @endif
+            @if (in_array($order->status, ['awaiting_payment', 'processing'], true))
+                <form method="POST" action="{{ route('orders.cancel', $order->order_number) }}" class="mt-4 rounded-2xl border border-red-100 bg-red-50 p-5">
+                    @csrf
+                    <label for="cancel-reason" class="text-sm font-bold text-red-900">{{ __('Alasan pembatalan') }}</label>
+                    <textarea id="cancel-reason" name="reason" rows="3" maxlength="500" required class="mt-2 w-full rounded-xl border-red-200 px-4 py-3 text-sm"></textarea>
+                    <button type="submit" class="mt-3 rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white">{{ __('Batalkan pesanan') }}</button>
+                </form>
+            @endif
+
+            <div class="mt-7">
+                <h2 class="font-black text-[#263b2c]">{{ __('Timeline pesanan') }}</h2>
+                <div class="mt-4 grid gap-3">
+                    @forelse ($order->statusLogs as $log)
+                        <div class="rounded-xl bg-[#f7f8f5] px-4 py-3">
+                            <p class="text-sm font-bold text-[#405143]">{{ __(str_replace('_', ' ', ucfirst($log->status))) }}</p>
+                            <p class="mt-1 text-xs text-[#849085]">{{ $log->created_at->format('d M Y, H:i') }} · {{ $log->changer?->name ?? __('Sistem') }}</p>
+                            @if ($log->notes)<p class="mt-1 text-xs text-[#788278]">{{ $log->notes }}</p>@endif
+                        </div>
+                    @empty
+                        <p class="text-sm text-[#788278]">{{ __('Belum ada timeline.') }}</p>
+                    @endforelse
+                </div>
+            </div>
+
+            @if ($order->payment_status === 'paid' && $order->status === 'completed')
+                @if ($order->review)
+                    <div class="mt-7 rounded-2xl bg-[#f7f8f5] p-5">
+                        <p class="text-xs font-bold uppercase tracking-wide text-[#788278]">{{ __('Ulasanmu') }}</p>
+                        <p class="mt-2 text-lg font-black text-[#d96a34]">{{ str_repeat('★', $order->review->rating) }}{{ str_repeat('☆', 5 - $order->review->rating) }}</p>
+                        @if ($order->review->comment)
+                            <p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#405143]">{{ $order->review->comment }}</p>
+                        @endif
+                    </div>
+                @else
+                    <form method="POST" action="{{ route('orders.review.store', $order->order_number) }}" class="mt-7 rounded-2xl border border-[#eeeae1] bg-[#fffdf8] p-5">
+                        @csrf
+                        <h2 class="font-black text-[#263b2c]">{{ __('Beri penilaian restoran') }}</h2>
+                        <p class="mt-1 text-sm text-[#788278]">{{ __('Bagaimana pengalaman pesan dan ambil di restoran ini?') }}</p>
+                        <label for="rating" class="mt-4 block text-sm font-bold text-[#405143]">{{ __('Penilaian') }}</label>
+                        <select id="rating" name="rating" required class="mt-2 rounded-xl border-[#ddd9cf] px-4 py-3 text-sm">
+                            <option value="">—</option>
+                            @for ($rating = 1; $rating <= 5; $rating++)
+                                <option value="{{ $rating }}" @selected(old('rating') == $rating)>{{ $rating }} {{ __('bintang') }}</option>
+                            @endfor
+                        </select>
+                        @error('rating')<p class="mt-2 text-xs font-semibold text-red-600">{{ $message }}</p>@enderror
+                        <label for="comment" class="mt-4 block text-sm font-bold text-[#405143]">{{ __('Ulasan') }} ({{ __('opsional') }})</label>
+                        <textarea id="comment" name="comment" rows="4" maxlength="1000" class="mt-2 w-full rounded-xl border-[#ddd9cf] px-4 py-3 text-sm" placeholder="{{ __('Ceritakan pengalamanmu...') }}">{{ old('comment') }}</textarea>
+                        @error('comment')<p class="mt-2 text-xs font-semibold text-red-600">{{ $message }}</p>@enderror
+                        <button type="submit" class="mt-4 rounded-xl bg-[#263b2c] px-5 py-3 text-sm font-bold text-white">{{ __('Kirim ulasan') }}</button>
+                    </form>
+                @endif
+            @endif
         </div>
     </section>
 @endsection
