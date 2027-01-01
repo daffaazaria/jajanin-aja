@@ -20,115 +20,99 @@
     <header class="border-b border-[#e9e5dc] bg-white">
         <div class="mx-auto flex max-w-7xl items-center justify-between gap-6 px-5 py-5 sm:px-8">
             <a href="{{ route('restaurants.index') }}" class="flex items-center gap-3" aria-label="Jajanin Aja, beranda">
-                <span class="grid size-11 place-items-center rounded-2xl bg-[#e8f2e7] text-2xl">🍽️</span>
+                <span class="grid size-11 place-items-center rounded-2xl bg-[#e8f2e7] text-2xl" aria-hidden="true">🍽️</span>
                 <span>
                     <span class="block text-xl font-black tracking-tight text-[#23372b]">jajanin<span class="text-[#e77a42]">aja</span></span>
                     <span class="block text-xs font-medium text-[#788278]">{{ __('Jajan lokal, ambil langsung') }}</span>
                 </span>
             </a>
-            <button type="button" data-mobile-menu-button aria-controls="mobile-menu" aria-expanded="false" class="grid size-11 place-items-center rounded-xl border border-[#dfe7db] text-xl lg:hidden">
-                <span aria-hidden="true">☰</span><span class="sr-only">{{ __('Buka menu') }}</span>
-            </button>
-            <div class="hidden items-center gap-2 lg:flex">
-                <form method="POST" action="{{ route('language.update') }}" class="flex items-center gap-1 rounded-full bg-[#f7f3e9] p-1" aria-label="{{ __('Pilih bahasa') }}">
+
+            <div class="flex items-center gap-2">
+                {{-- Language toggle — visible on sm+ --}}
+                <form method="POST" action="{{ route('language.update') }}" class="hidden items-center gap-1 rounded-full bg-[#f7f3e9] p-1 sm:flex" aria-label="{{ __('Pilih bahasa') }}">
                     @csrf
                     <button type="submit" name="locale" value="id" aria-pressed="{{ app()->isLocale('id') ? 'true' : 'false' }}"
-                        class="rounded-full px-2.5 py-1.5 text-xs font-bold {{ app()->isLocale('id') ? 'bg-white text-[#263b2c] shadow-sm' : 'text-[#788278]' }}">
-                        ID
-                    </button>
+                        class="rounded-full px-2.5 py-1.5 text-xs font-bold {{ app()->isLocale('id') ? 'bg-white text-[#263b2c] shadow-sm' : 'text-[#788278]' }}">ID</button>
                     <button type="submit" name="locale" value="en" aria-pressed="{{ app()->isLocale('en') ? 'true' : 'false' }}"
-                        class="rounded-full px-2.5 py-1.5 text-xs font-bold {{ app()->isLocale('en') ? 'bg-white text-[#263b2c] shadow-sm' : 'text-[#788278]' }}">
-                        EN
-                    </button>
+                        class="rounded-full px-2.5 py-1.5 text-xs font-bold {{ app()->isLocale('en') ? 'bg-white text-[#263b2c] shadow-sm' : 'text-[#788278]' }}">EN</button>
                 </form>
+
+                {{-- Notification bell --}}
                 @auth
-                    <a href="{{ route('notifications.index') }}" data-unread-count="{{ $unreadNotificationCount }}" class="relative rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
-                        {{ __('Notifikasi') }}
+                    <a href="{{ route('notifications.index') }}" data-unread-count="{{ $unreadNotificationCount }}"
+                        class="relative grid size-10 place-items-center rounded-xl border border-[#dfe7db] hover:bg-[#f7f3e9]"
+                        aria-label="{{ $unreadNotificationCount > 0 ? __(':count notifikasi belum dibaca', ['count' => $unreadNotificationCount]) : __('Notifikasi') }}">
+                        <span aria-hidden="true">🔔</span>
                         @if ($unreadNotificationCount > 0)
-                            <span class="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-[#d96a34] text-[10px] text-white">{{ $unreadNotificationCount > 9 ? '9+' : $unreadNotificationCount }}</span>
+                            <span class="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-[#d96a34] text-[10px] text-white" aria-hidden="true">{{ $unreadNotificationCount > 9 ? '9+' : $unreadNotificationCount }}</span>
                         @endif
                     </a>
-                    <a href="{{ route('profile.show') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
-                        {{ __('Profil') }}
-                    </a>
-                    @if (auth()->user()->hasRole('buyer'))
-                        <a href="{{ route('orders.chat.inbox') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
-                            {{ __('Chat') }}
-                        </a>
-                        <a href="{{ route('orders.index') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
-                            {{ __('Pesanan') }}
-                        </a>
-                        <a href="{{ route('cart.index') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
-                            {{ __('Keranjang') }}
-                        </a>
-                        <a href="{{ route('favorites.index') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
-                            {{ __('Favorit') }}
-                        </a>
-                        <a href="{{ route('restaurant-favorites.index') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
-                            {{ __('Resto favorit') }}
-                        </a>
-                    @endif
-                    @if (auth()->user()->hasRole('seller'))
-                        <a href="{{ route('orders.chat.inbox') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
-                            {{ __('Chat') }}
-                        </a>
-                        <a href="{{ route('seller.dashboard') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
-                            {{ __('Seller Center') }}
-                        </a>
-                        <a href="{{ route('seller.coupons.index') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
-                            {{ __('Promo') }}
-                        </a>
-                    @elseif (auth()->user()->hasRole('admin'))
-                        <a href="{{ route('admin.dashboard') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
-                            Dashboard
-                        </a>
-                        <a href="{{ route('admin.restaurants.index') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
-                            {{ __('Review resto') }}
-                        </a>
-                    @endif
-                    <form method="POST" action="{{ route('logout') }}">
-                        @csrf
-                        <button type="submit" class="rounded-full bg-[#263b2c] px-4 py-2 text-sm font-bold text-white">
-                            {{ __('Keluar') }}
-                        </button>
-                    </form>
-                @else
-                    <a href="{{ route('login') }}" class="rounded-full px-3 py-2 text-sm font-bold text-[#657261] hover:bg-[#f7f3e9]">
-                        {{ __('Masuk') }}
-                    </a>
-                    <a href="{{ route('register.restaurant') }}" class="rounded-full border border-[#dfe7db] px-3 py-2 text-sm font-bold text-[#405143] hover:border-[#d96a34]">
-                        {{ __('Daftar Restoran') }}
-                    </a>
-                    <a href="{{ route('register') }}" class="rounded-full bg-[#263b2c] px-4 py-2 text-sm font-bold text-white">
-                        {{ __('Daftar') }}
-                    </a>
                 @endauth
-            </div>
-        </div>
-        <div id="mobile-menu" data-mobile-menu class="hidden border-t border-[#e9e5dc] bg-white px-5 py-4 lg:hidden">
-            <div class="grid gap-2">
-                <a href="{{ route('restaurants.index') }}" class="rounded-xl px-3 py-3 text-sm font-bold hover:bg-[#f7f3e9]">{{ __('Restoran') }}</a>
-                @auth
-                    <a href="{{ route('notifications.index') }}" class="rounded-xl px-3 py-3 text-sm font-bold hover:bg-[#f7f3e9]">{{ __('Notifikasi') }}</a>
-                    <a href="{{ route('profile.show') }}" class="rounded-xl px-3 py-3 text-sm font-bold hover:bg-[#f7f3e9]">{{ __('Profil') }}</a>
-                    @if (auth()->user()->hasRole('buyer'))
-                        <a href="{{ route('orders.chat.inbox') }}" class="rounded-xl px-3 py-3 text-sm font-bold hover:bg-[#f7f3e9]">{{ __('Chat') }}</a>
-                        <a href="{{ route('orders.index') }}" class="rounded-xl px-3 py-3 text-sm font-bold hover:bg-[#f7f3e9]">{{ __('Pesanan') }}</a>
-                        <a href="{{ route('cart.index') }}" class="rounded-xl px-3 py-3 text-sm font-bold hover:bg-[#f7f3e9]">{{ __('Keranjang') }}</a>
-                        <a href="{{ route('favorites.index') }}" class="rounded-xl px-3 py-3 text-sm font-bold hover:bg-[#f7f3e9]">{{ __('Favorit') }}</a>
-                        <a href="{{ route('restaurant-favorites.index') }}" class="rounded-xl px-3 py-3 text-sm font-bold hover:bg-[#f7f3e9]">{{ __('Resto favorit') }}</a>
-                    @elseif (auth()->user()->hasRole('seller'))
-                        <a href="{{ route('seller.dashboard') }}" class="rounded-xl px-3 py-3 text-sm font-bold hover:bg-[#f7f3e9]">{{ __('Seller Center') }}</a>
-                        <a href="{{ route('seller.coupons.index') }}" class="rounded-xl px-3 py-3 text-sm font-bold hover:bg-[#f7f3e9]">{{ __('Promo') }}</a>
-                    @elseif (auth()->user()->hasRole('admin'))
-                        <a href="{{ route('admin.dashboard') }}" class="rounded-xl px-3 py-3 text-sm font-bold hover:bg-[#f7f3e9]">Dashboard</a>
-                    @endif
-                    <form method="POST" action="{{ route('logout') }}" class="mt-2">@csrf<button type="submit" class="w-full rounded-xl bg-[#263b2c] px-4 py-3 text-sm font-bold text-white">{{ __('Keluar') }}</button></form>
-                @else
-                    <a href="{{ route('login') }}" class="rounded-xl px-3 py-3 text-sm font-bold hover:bg-[#f7f3e9]">{{ __('Masuk') }}</a>
-                    <a href="{{ route('register') }}" class="rounded-xl bg-[#263b2c] px-3 py-3 text-center text-sm font-bold text-white">{{ __('Daftar') }}</a>
-                    <a href="{{ route('register.restaurant') }}" class="rounded-xl border px-3 py-3 text-center text-sm font-bold">{{ __('Daftar Restoran') }}</a>
-                @endauth
+
+                {{-- Hamburger + dropdown — anchor is this relative wrapper --}}
+                <div class="relative">
+                    <button type="button" data-mobile-menu-button aria-controls="mobile-menu" aria-expanded="false" aria-haspopup="true"
+                        class="grid size-10 place-items-center rounded-xl border border-[#dfe7db] hover:bg-[#f7f3e9]">
+                        <span aria-hidden="true">☰</span>
+                        <span class="sr-only">{{ __('Buka menu') }}</span>
+                    </button>
+
+                    {{-- Popover: right-0 = sejajar kanan tombol, top-full = tepat bawah tombol --}}
+                    <div id="mobile-menu" data-mobile-menu
+                        class="absolute right-0 top-full z-50 mt-3 hidden w-56 rounded-2xl border border-[#eeeae1] bg-white py-2 shadow-xl">
+
+                        <nav class="grid" aria-label="{{ __('Menu utama') }}">
+                            @auth
+                                <p class="truncate px-4 pb-1 pt-1 text-xs font-bold text-[#849085]">{{ auth()->user()->name }}</p>
+                                <div class="mx-4 mb-1 border-t border-[#eeeae1]"></div>
+                            @endauth
+
+                            <a href="{{ route('restaurants.index') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Restoran') }}</a>
+
+                            @auth
+                                <a href="{{ route('profile.show') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Profil') }}</a>
+                                @if (auth()->user()->hasRole('buyer'))
+                                    <a href="{{ route('orders.chat.inbox') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Chat') }}</a>
+                                    <a href="{{ route('orders.index') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Pesanan') }}</a>
+                                    <a href="{{ route('cart.index') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Keranjang') }}</a>
+                                    <a href="{{ route('favorites.index') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Favorit') }}</a>
+                                    <a href="{{ route('restaurant-favorites.index') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Resto favorit') }}</a>
+                                    <a href="{{ route('support.index') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Bantuan') }}</a>
+                                @elseif (auth()->user()->hasRole('seller'))
+                                    <a href="{{ route('seller.dashboard') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Seller Center') }}</a>
+                                    <a href="{{ route('orders.chat.inbox') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Chat') }}</a>
+                                    <a href="{{ route('seller.coupons.index') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Promo') }}</a>
+                                    <a href="{{ route('support.index') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Bantuan') }}</a>
+                                @elseif (auth()->user()->hasRole('admin'))
+                                    <a href="{{ route('admin.dashboard') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">Dashboard</a>
+                                    <a href="{{ route('admin.restaurants.index') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Review resto') }}</a>
+                                    <a href="{{ route('admin.reports.transactions') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Laporan') }}</a>
+                                    <a href="{{ route('admin.support.index') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Tiket') }}</a>
+                                @endif
+                            @else
+                                <a href="{{ route('login') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Masuk') }}</a>
+                                <a href="{{ route('register') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Daftar') }}</a>
+                                <a href="{{ route('register.restaurant') }}" class="px-4 py-2 text-sm font-bold text-[#263b2c] hover:bg-[#f7f3e9]">{{ __('Daftar Restoran') }}</a>
+                            @endauth
+                        </nav>
+
+                        {{-- Language toggle for xs screens --}}
+                        <form method="POST" action="{{ route('language.update') }}" class="mt-1 flex items-center gap-1 border-t border-[#eeeae1] px-4 pt-2 sm:hidden" aria-label="{{ __('Pilih bahasa') }}">
+                            @csrf
+                            <button type="submit" name="locale" value="id" aria-pressed="{{ app()->isLocale('id') ? 'true' : 'false' }}"
+                                class="rounded-full px-2.5 py-1 text-xs font-bold {{ app()->isLocale('id') ? 'bg-[#263b2c] text-white' : 'text-[#788278]' }}">ID</button>
+                            <button type="submit" name="locale" value="en" aria-pressed="{{ app()->isLocale('en') ? 'true' : 'false' }}"
+                                class="rounded-full px-2.5 py-1 text-xs font-bold {{ app()->isLocale('en') ? 'bg-[#263b2c] text-white' : 'text-[#788278]' }}">EN</button>
+                        </form>
+
+                        @auth
+                            <form method="POST" action="{{ route('logout') }}" class="mt-1 border-t border-[#eeeae1] pt-1">
+                                @csrf
+                                <button type="submit" class="w-full px-4 py-2 text-left text-sm font-bold text-red-600 hover:bg-red-50">{{ __('Keluar') }}</button>
+                            </form>
+                        @endauth
+                    </div>
+                </div>
             </div>
         </div>
     </header>

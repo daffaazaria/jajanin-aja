@@ -22,6 +22,8 @@
             <a href="{{ route('admin.categories.index') }}" class="rounded-xl border px-4 py-3 text-sm font-bold">{{ __('Kategori') }}</a>
             <a href="{{ route('admin.reviews.index') }}" class="rounded-xl border px-4 py-3 text-sm font-bold">{{ __('Moderasi ulasan') }}</a>
             <a href="{{ route('admin.refunds.index') }}" class="rounded-xl border px-4 py-3 text-sm font-bold">{{ __('Refund') }}</a>
+            <a href="{{ route('admin.reports.transactions') }}" class="rounded-xl border px-4 py-3 text-sm font-bold">{{ __('Laporan transaksi') }}</a>
+            <a href="{{ route('admin.support.index') }}" class="rounded-xl border px-4 py-3 text-sm font-bold">{{ __('Tiket dukungan') }}</a>
         </div>
     </section>
 @endsection

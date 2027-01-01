@@ -10,7 +10,12 @@ class WebPushChannel
 {
     public function send(object $notifiable, Notification $notification): void
     {
-        $payload = $notification->toWebPush($notifiable);
+        $subscriptions = $notifiable->pushSubscriptions()->get();
+
+        if ($subscriptions->isEmpty()) {
+            return;
+        }
+
         $auth = [
             'VAPID' => [
                 'subject' => (string) config('services.vapid.subject'),
@@ -18,26 +23,35 @@ class WebPushChannel
                 'privateKey' => (string) config('services.vapid.private_key'),
             ],
         ];
-        $webPush = new WebPush($auth);
 
-        foreach ($notifiable->pushSubscriptions()->get() as $subscription) {
-            $report = $webPush->sendOneNotification(
+        /** @var WebPush $webPush */
+        $webPush = app(WebPush::class, ['auth' => $auth]);
+        $webPush->setReuseVAPIDHeaders(true);
+
+        $payload = json_encode(
+            $notification->toWebPush($notifiable),
+            JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+        );
+
+        $subscriptionMap = [];
+        foreach ($subscriptions as $subscription) {
+            $endpoint = $subscription->endpoint;
+            $subscriptionMap[$endpoint] = $subscription;
+            $webPush->queueNotification(
                 Subscription::create([
-                    'endpoint' => $subscription->endpoint,
+                    'endpoint' => $endpoint,
                     'publicKey' => $subscription->public_key,
                     'authToken' => $subscription->auth_token,
                     'contentEncoding' => $subscription->content_encoding,
                 ]),
-                json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-                [],
-                $auth,
+                $payload,
             );
+        }
 
-            if (! $report->isSuccess()) {
-                $response = $report->getResponse();
-                if ($response && in_array($response->getStatusCode(), [404, 410], true)) {
-                    $subscription->delete();
-                }
+        foreach ($webPush->flush() as $report) {
+            if ($report->isSubscriptionExpired()) {
+                $endpoint = $report->getRequest()->getUri()->__toString();
+                $subscriptionMap[$endpoint]?->delete();
             }
         }
     }

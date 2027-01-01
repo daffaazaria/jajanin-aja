@@ -1,6 +1,27 @@
 const chatMessages = document.querySelector('[data-chat-messages]');
 if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+    window.addEventListener('load', async () => {
+        try {
+            const registration = await navigator.serviceWorker.register('/sw.js');
+
+            // When a new SW is waiting, send SKIP_WAITING so it activates immediately,
+            // then reload once to serve the latest cached assets.
+            registration.addEventListener('updatefound', () => {
+                const newWorker = registration.installing;
+                if (!newWorker) return;
+                newWorker.addEventListener('statechange', () => {
+                    if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                        newWorker.postMessage({ type: 'SKIP_WAITING' });
+                        navigator.serviceWorker.addEventListener('controllerchange', () => {
+                            window.location.reload();
+                        }, { once: true });
+                    }
+                });
+            });
+        } catch (_e) {
+            // SW registration failed — not critical, app still works.
+        }
+    });
 }
 const nearMeButton = document.querySelector('[data-near-me]');
 const browserNotificationButton = document.querySelector('[data-browser-notification]');
@@ -8,10 +29,28 @@ const mobileMenuButton = document.querySelector('[data-mobile-menu-button]');
 const mobileMenu = document.querySelector('[data-mobile-menu]');
 
 if (mobileMenuButton && mobileMenu) {
+    const closeMenu = () => {
+        mobileMenu.classList.add('hidden');
+        mobileMenuButton.setAttribute('aria-expanded', 'false');
+    };
+
     mobileMenuButton.addEventListener('click', () => {
         const isOpen = mobileMenuButton.getAttribute('aria-expanded') === 'true';
         mobileMenuButton.setAttribute('aria-expanded', String(!isOpen));
         mobileMenu.classList.toggle('hidden', isOpen);
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && mobileMenuButton.getAttribute('aria-expanded') === 'true') {
+            closeMenu();
+            mobileMenuButton.focus();
+        }
+    });
+
+    document.addEventListener('click', (event) => {
+        if (mobileMenuButton.getAttribute('aria-expanded') !== 'true') return;
+        if (mobileMenu.contains(event.target) || mobileMenuButton.contains(event.target)) return;
+        closeMenu();
     });
 }
 
@@ -244,5 +283,50 @@ if (chatMessages) {
  * for events that are broadcast by Laravel. Echo and event broadcasting
  * allow your team to quickly build robust real-time web applications.
  */
+
+// ── Seller new order sound alert ──────────────────────────────────────────────
+// Runs only on seller pages that have data-seller-order-alert attribute.
+const sellerOrderAlert = document.querySelector('[data-seller-order-alert]');
+if (sellerOrderAlert) {
+    const newOrderCountUrl = sellerOrderAlert.dataset.newOrderCountUrl;
+    let lastKnownId = Number(sellerOrderAlert.dataset.latestOrderId ?? 0);
+
+    const playAlertSound = () => {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = ctx.createOscillator();
+            const gainNode = ctx.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(ctx.destination);
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(880, ctx.currentTime);
+            oscillator.frequency.setValueAtTime(660, ctx.currentTime + 0.15);
+            gainNode.gain.setValueAtTime(0.4, ctx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+            oscillator.start(ctx.currentTime);
+            oscillator.stop(ctx.currentTime + 0.4);
+        } catch (_e) {
+            // Audio context not available.
+        }
+    };
+
+    setInterval(async () => {
+        if (document.hidden) return;
+        const url = new URL(newOrderCountUrl, window.location.origin);
+        url.searchParams.set('since_id', String(lastKnownId));
+        const response = await fetch(url, {
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        }).catch(() => null);
+        if (!response?.ok) return;
+        const data = await response.json();
+        if (data.count > 0) {
+            playAlertSound();
+        }
+        if (data.latest_id > lastKnownId) {
+            lastKnownId = data.latest_id;
+        }
+    }, 20000);
+}
 
 import './echo';

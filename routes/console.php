@@ -8,6 +8,6 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('orders:expire-pending')->everyMinute();
-Schedule::command('restaurants:update-hours')->everyMinute();
-Schedule::command('database:backup')->dailyAt('02:00');
+Schedule::command('orders:expire-pending')->everyMinute()->withoutOverlapping();
+Schedule::command('restaurants:update-hours')->everyMinute()->withoutOverlapping();
+Schedule::command('database:backup')->dailyAt('02:00')->withoutOverlapping();

@@ -2,13 +2,20 @@
 
 namespace Tests\Feature;
 
+use App\Channels\WebPushChannel;
 use App\Models\Order;
+use App\Models\PushSubscription;
 use App\Models\Restaurant;
 use App\Models\User;
 use App\Notifications\OrderNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Minishlink\WebPush\MessageSentReport;
+use Minishlink\WebPush\WebPush;
+use Mockery;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use Tests\TestCase;
 
 class NotificationTest extends TestCase
@@ -137,6 +144,199 @@ class NotificationTest extends TestCase
             'url' => url('/orders/JAJ-PUSH'),
             'type' => 'order_status',
         ], $notification->toWebPush(User::factory()->make()));
+    }
+
+    public function test_vapid_public_key_endpoint_returns_key(): void
+    {
+        $buyer = User::factory()->create(['role' => 'buyer']);
+
+        $response = $this->actingAs($buyer)
+            ->getJson(route('notifications.vapid-public-key'))
+            ->assertOk()
+            ->assertJsonStructure(['publicKey']);
+
+        $this->assertNotEmpty($response->json('publicKey'));
+    }
+
+    public function test_user_can_delete_push_subscription(): void
+    {
+        $buyer = User::factory()->create(['role' => 'buyer']);
+        $endpoint = 'https://fcm.googleapis.com/fcm/send/delete-me';
+
+        PushSubscription::factory()->create([
+            'user_id' => $buyer->id,
+            'endpoint' => $endpoint,
+            'endpoint_hash' => hash('sha256', $endpoint),
+            'public_key' => 'some-public-key',
+            'auth_token' => 'some-auth-token',
+            'content_encoding' => 'aes128gcm',
+        ]);
+
+        $this->actingAs($buyer)
+            ->deleteJson(route('notifications.push-subscriptions.destroy'), [
+                'endpoint' => $endpoint,
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $this->assertDatabaseMissing('push_subscriptions', [
+            'user_id' => $buyer->id,
+            'endpoint_hash' => hash('sha256', $endpoint),
+        ]);
+    }
+
+    public function test_push_subscription_delete_is_tenant_isolated(): void
+    {
+        $buyer = User::factory()->create(['role' => 'buyer']);
+        $otherBuyer = User::factory()->create(['role' => 'buyer']);
+        $endpoint = 'https://fcm.googleapis.com/fcm/send/someone-elses';
+
+        PushSubscription::factory()->create([
+            'user_id' => $otherBuyer->id,
+            'endpoint' => $endpoint,
+            'endpoint_hash' => hash('sha256', $endpoint),
+            'public_key' => 'pk',
+            'auth_token' => 'at',
+            'content_encoding' => 'aes128gcm',
+        ]);
+
+        // Buyer trying to delete someone else's subscription (same endpoint) must
+        // not delete the other user's row.
+        $this->actingAs($buyer)
+            ->deleteJson(route('notifications.push-subscriptions.destroy'), [
+                'endpoint' => $endpoint,
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('push_subscriptions', [
+            'user_id' => $otherBuyer->id,
+            'endpoint_hash' => hash('sha256', $endpoint),
+        ]);
+    }
+
+    public function test_web_push_channel_sends_to_all_subscriptions(): void
+    {
+        $buyer = User::factory()->create(['role' => 'buyer']);
+
+        PushSubscription::factory()->count(2)->create([
+            'user_id' => $buyer->id,
+            'content_encoding' => 'aes128gcm',
+        ]);
+
+        $notification = new OrderNotification(
+            'Test Push',
+            'Body test.',
+            '/orders/JAJ-PUSH',
+            'order_status',
+        );
+
+        $mockRequest = Mockery::mock(RequestInterface::class);
+        $mockRequest->shouldReceive('getUri->__toString')->andReturn('https://push.example.com/sub/1');
+
+        $mockResponse = Mockery::mock(ResponseInterface::class);
+        $mockResponse->shouldReceive('getStatusCode')->andReturn(201);
+
+        $successReport = new MessageSentReport($mockRequest, $mockResponse, true, 'OK');
+
+        $mockWebPush = Mockery::mock(WebPush::class);
+        $mockWebPush->shouldReceive('setReuseVAPIDHeaders')->once()->andReturnSelf();
+        $mockWebPush->shouldReceive('queueNotification')->twice();
+        $mockWebPush->shouldReceive('flush')->once()->andReturn(
+            (function () use ($successReport) {
+                yield $successReport;
+            })()
+        );
+
+        $this->app->bind(WebPush::class, fn () => $mockWebPush);
+
+        $channel = $this->app->make(WebPushChannel::class);
+        $channel->send($buyer, $notification);
+
+        // Reaching here without exception confirms flush was iterated correctly.
+        $this->assertTrue(true);
+    }
+
+    public function test_web_push_channel_deletes_expired_subscriptions(): void
+    {
+        $buyer = User::factory()->create(['role' => 'buyer']);
+        $endpoint = 'https://push.example.com/sub/expired';
+
+        $subscription = PushSubscription::factory()->create([
+            'user_id' => $buyer->id,
+            'endpoint' => $endpoint,
+            'endpoint_hash' => hash('sha256', $endpoint),
+            'content_encoding' => 'aes128gcm',
+        ]);
+
+        $notification = new OrderNotification('Test', 'Body.', '/orders/X', 'order_status');
+
+        $mockRequest = Mockery::mock(RequestInterface::class);
+        $mockRequest->shouldReceive('getUri->__toString')->andReturn($endpoint);
+
+        $mockResponse = Mockery::mock(ResponseInterface::class);
+        $mockResponse->shouldReceive('getStatusCode')->andReturn(410);
+
+        $expiredReport = new MessageSentReport($mockRequest, $mockResponse, false, 'Gone');
+
+        $mockWebPush = Mockery::mock(WebPush::class);
+        $mockWebPush->shouldReceive('setReuseVAPIDHeaders')->once()->andReturnSelf();
+        $mockWebPush->shouldReceive('queueNotification')->once();
+        $mockWebPush->shouldReceive('flush')->once()->andReturn(
+            (function () use ($expiredReport) {
+                yield $expiredReport;
+            })()
+        );
+
+        $this->app->bind(WebPush::class, fn () => $mockWebPush);
+
+        $channel = $this->app->make(WebPushChannel::class);
+        $channel->send($buyer, $notification);
+
+        $this->assertDatabaseMissing('push_subscriptions', ['id' => $subscription->id]);
+    }
+
+    public function test_web_push_channel_skips_send_when_no_subscriptions(): void
+    {
+        $buyer = User::factory()->create(['role' => 'buyer']);
+
+        $notification = new OrderNotification('Test', 'Body.', '/orders/X', 'order_status');
+
+        $mockWebPush = Mockery::mock(WebPush::class);
+        $mockWebPush->shouldNotReceive('queueNotification');
+
+        $this->app->bind(WebPush::class, fn () => $mockWebPush);
+
+        $channel = $this->app->make(WebPushChannel::class);
+        $channel->send($buyer, $notification);
+
+        $this->assertTrue(true);
+    }
+
+    public function test_order_notification_via_excludes_webpush_when_browser_disabled(): void
+    {
+        $buyer = User::factory()->create(['role' => 'buyer']);
+
+        PushSubscription::factory()->create([
+            'user_id' => $buyer->id,
+            'content_encoding' => 'aes128gcm',
+        ]);
+
+        $buyer->notificationPreference()->create(['browser_enabled' => false]);
+
+        $notification = new OrderNotification('Test', 'Body.', '/orders/X', 'order_status');
+        $channels = $notification->via($buyer);
+
+        $this->assertNotContains(WebPushChannel::class, $channels);
+    }
+
+    public function test_order_notification_via_excludes_webpush_when_no_subscription(): void
+    {
+        $buyer = User::factory()->create(['role' => 'buyer']);
+
+        $notification = new OrderNotification('Test', 'Body.', '/orders/X', 'order_status');
+        $channels = $notification->via($buyer);
+
+        $this->assertNotContains(WebPushChannel::class, $channels);
     }
 
     private function createOrder(User $buyer, Restaurant $restaurant, string $status, string $paymentStatus): Order

@@ -7,6 +7,8 @@ use App\Http\Controllers\Admin\RefundController;
 use App\Http\Controllers\Admin\RestaurantApprovalController;
 use App\Http\Controllers\Admin\RestaurantManagementController;
 use App\Http\Controllers\Admin\ReviewModerationController;
+use App\Http\Controllers\Admin\SupportTicketController as AdminSupportTicketController;
+use App\Http\Controllers\Admin\TransactionReportController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\EmailVerificationController;
@@ -38,6 +40,7 @@ use App\Http\Controllers\Seller\PickupSlotController;
 use App\Http\Controllers\Seller\RestaurantController as SellerRestaurantController;
 use App\Http\Controllers\SellerDashboardController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\SupportTicketController;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,6 +54,7 @@ Route::get('/sw.js', fn (): Response => response(file_get_contents(public_path('
 Route::view('/privacy', 'privacy')->name('privacy');
 Route::view('/terms', 'terms')->name('terms');
 Route::view('/help', 'help')->name('help');
+Route::view('/offline', 'offline')->name('offline');
 Route::get('/restaurants/{restaurant:slug}', [RestaurantController::class, 'show'])->name('restaurants.show');
 Route::post('/language', function (Request $request): RedirectResponse {
     $validated = $request->validate([
@@ -108,6 +112,14 @@ Route::middleware('auth')->group(function (): void {
     Route::delete('/account', [AccountController::class, 'destroy'])->name('account.destroy');
 });
 
+Route::middleware('auth')->prefix('support')->name('support.')->group(function (): void {
+    Route::get('/', [SupportTicketController::class, 'index'])->name('index');
+    Route::get('/create', [SupportTicketController::class, 'create'])->name('create');
+    Route::post('/', [SupportTicketController::class, 'store'])->name('store');
+    Route::get('/{ticket}', [SupportTicketController::class, 'show'])->name('show');
+    Route::post('/{ticket}/reply', [SupportTicketController::class, 'reply'])->name('reply');
+});
+
 Route::middleware('auth')->prefix('notifications')->name('notifications.')->group(function (): void {
     Route::get('/', [NotificationController::class, 'index'])->name('index');
     Route::patch('/{notification}/read', [NotificationController::class, 'read'])->name('read');
@@ -141,6 +153,7 @@ Route::middleware(['auth', 'role:seller', 'verified', 'two-factor-enabled', 'two
     Route::get('/restaurants/{restaurant}/pickup-slots', [PickupSlotController::class, 'index'])->name('restaurants.pickup-slots');
     Route::post('/restaurants/{restaurant}/pickup-slots', [PickupSlotController::class, 'store'])->name('restaurants.pickup-slots.store');
     Route::get('/orders', [SellerOrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/new-count', [SellerOrderController::class, 'newCount'])->name('orders.new-count');
     Route::patch('/orders/{order}', [SellerOrderController::class, 'update'])->name('orders.update');
     Route::get('/coupons', [CouponController::class, 'index'])->name('coupons.index');
     Route::post('/coupons', [CouponController::class, 'store'])->name('coupons.store');
@@ -165,6 +178,12 @@ Route::middleware(['auth', 'role:admin', 'verified', 'two-factor-enabled', 'two-
     Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
     Route::get('/reviews', [ReviewModerationController::class, 'index'])->name('reviews.index');
     Route::patch('/reviews/{report}/resolve', [ReviewModerationController::class, 'resolve'])->name('reviews.resolve');
+    Route::get('/reports/transactions', [TransactionReportController::class, 'index'])->name('reports.transactions');
+    Route::get('/reports/transactions/export', [TransactionReportController::class, 'export'])->name('reports.transactions.export');
+    Route::get('/support', [AdminSupportTicketController::class, 'index'])->name('support.index');
+    Route::get('/support/{ticket}', [AdminSupportTicketController::class, 'show'])->name('support.show');
+    Route::post('/support/{ticket}/reply', [AdminSupportTicketController::class, 'reply'])->name('support.reply');
+    Route::patch('/support/{ticket}/status', [AdminSupportTicketController::class, 'updateStatus'])->name('support.status');
 });
 
 Route::middleware(['auth', 'buyer', 'verified'])->group(function (): void {

@@ -3,7 +3,10 @@
 @section('title', __('Pesanan restoran'))
 
 @section('content')
-    <section class="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+    <section class="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14"
+        data-seller-order-alert
+        data-new-order-count-url="{{ route('seller.orders.new-count') }}"
+        data-latest-order-id="{{ $orders->first()?->id ?? 0 }}">
         <a href="{{ route('seller.dashboard') }}" class="text-sm font-bold text-[#d96a34]">← {{ __('Kembali ke Seller Center') }}</a>
         <div class="mt-5">
             <p class="text-sm font-bold uppercase tracking-[0.16em] text-[#df7844]">{{ __('Seller Center') }}</p>

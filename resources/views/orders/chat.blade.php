@@ -90,10 +90,10 @@
             </div>
         </template>
     </section>
-    <dialog id="edit-message-dialog" class="rounded-2xl p-0">
+    <dialog id="edit-message-dialog" class="rounded-2xl p-0" aria-modal="true" aria-labelledby="edit-dialog-title">
         <form method="POST" data-edit-form class="grid gap-4 p-6">
             @csrf @method('PATCH')
-            <h2 class="font-black text-[#263b2c]">{{ __('Edit pesan') }}</h2>
+            <h2 id="edit-dialog-title" class="font-black text-[#263b2c]">{{ __('Edit pesan') }}</h2>
             <textarea name="body" required maxlength="2000" rows="4" class="rounded-xl border-[#ddd9cf] px-4 py-3"></textarea>
             <div class="flex justify-end gap-3"><button type="button" data-edit-close class="rounded-xl border px-4 py-2 text-sm font-bold">{{ __('Batal') }}</button><button type="submit" class="rounded-xl bg-[#263b2c] px-4 py-2 text-sm font-bold text-white">{{ __('Simpan') }}</button></div>
         </form>
